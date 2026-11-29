@@ -35,16 +35,10 @@ git/*pgp*
 *.local
 local.*
 gitconfig*
-zsh/home/.zsh_history
-zsh/home/.zshenv
 vim/autoload/plug.vim
-zsh/home/.zshenv_dotsh
 fresh/tsconfig.json
 fresh/types/fresh.d.ts
 fresh/types/plugins.d.ts
+zsh/home/.antidote
+zsh/home/.zshenv
 
-# Prepared shell dependencies, including packages fetched by dotsh_load
-zsh/vendor/packages/
-zsh/home/.zshenv.pre-standalone
-docs/benchmarks/
-zsh/home/.zsh_plugins.zsh

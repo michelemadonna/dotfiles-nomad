@@ -251,7 +251,7 @@ function zsh-update() {
   [[ -d "$_zsh_eval_cache_dir" ]] && rm -rf "${_zsh_eval_cache_dir:?}"/*(N)
 
   # Remove saved Oh My Posh session files.
-  [[ -d "$_omp_cache_dir" ]] && rm -f \
+  [[ -d "$_omp_cache_dir" ]] && rm -fr \
     "$_omp_cache_dir"/*(N)  
   
   #[[ -d "$_lig_cache_dir" ]] && rm -f "$_lig_cache_dir"/*(N)
