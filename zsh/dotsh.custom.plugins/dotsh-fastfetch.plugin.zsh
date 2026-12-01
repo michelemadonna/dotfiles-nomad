@@ -64,9 +64,9 @@ _dotsh_show_fastfetch() {
         _dotsh_fastfetch_skip_parent "$parent_cmd" && return 0
     fi
 
-    print
-    print
-    fastfetch --pipe false && export DOTSH_FASTFETCH_SHOWN=1
+    #print
+    #print
+    fastfetch && export DOTSH_FASTFETCH_SHOWN=1
 }
 
-_dotsh_show_fastfetch
+#_dotsh_show_fastfetch

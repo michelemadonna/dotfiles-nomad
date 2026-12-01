@@ -51,12 +51,11 @@ _cached_eval() {
   source "$cache"
 }
 
-# Lig PRE Must BE HERE
-# >>> lig pre >>>
-if [[ -o interactive && -z ${LIG_DISABLE-} ]] && (( $+commands[lig] )) then
+# Let Lig wrap the shell before any startup output reaches the terminal.
+if [[ -o interactive && ! -v ZSH_EXECUTION_STRING && -z ${LIG_DISABLE-} ]] &&
+   (( $+commands[lig] )); then
   _cached_eval "$commands[lig]" init zsh pre
 fi
-# <<< lig pre <<<
 
 # Schedule compilation of the readable Zsh source passed as $1 when its adjacent
 # .zwc is missing, empty, or older than the source. The disowned job keeps the
