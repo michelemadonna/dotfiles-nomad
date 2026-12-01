@@ -162,6 +162,116 @@ _dotsh_startup_ssh_close() {
   fi
 }
 
+# Clear the completion list shown before menu selection starts. The redraw
+# keeps the current command line. In vi insert mode, also keep Escape's
+# normal transition to vi command mode.
+_dotsh_dismiss_completion_list() {
+  zle -R -c
+  if [[ $WIDGET == _dotsh_dismiss_completion_list_vi ]]; then
+    zle vi-cmd-mode
+  fi
+}
+
+# Run once when ZLE begins editing its first line. Draw the prompt, then load
+# Zephyr's editor, colors if still pending, and history search before reading
+# input. Bind both arrow-key sequences, run the newly installed line-init
+# widget for this first line, and make Mise completion ready for the first Tab.
+_dotsh_init_first_zle_line() {
+  add-zle-hook-widget -d line-init _dotsh_init_first_zle_line
+  zle -R
+  [[ ! -r $ZEPHYR_HOME/plugins/editor/editor.plugin.zsh ]] ||
+    builtin source "$ZEPHYR_HOME/plugins/editor/editor.plugin.zsh"
+  (( ! $+functions[_dotsh_init_colors] )) || _dotsh_init_colors
+  if [[ -n $_dotsh_history_dir ]]; then
+    builtin source "$_dotsh_history_dir/zsh-history-substring-search.plugin.zsh"
+  fi
+  unset _dotsh_history_dir
+  zmodload zsh/terminfo
+  [[ -z ${terminfo[kcuu1]} ]] || bindkey "${terminfo[kcuu1]}" history-substring-search-up
+  [[ -z ${terminfo[kcud1]} ]] || bindkey "${terminfo[kcud1]}" history-substring-search-down
+  # The prompt can be visible before application keypad mode is enabled.
+  bindkey $'\e[A' history-substring-search-up
+  bindkey $'\e[B' history-substring-search-down
+  if zmodload -e zsh/complist; then
+    # An unselected list uses the editor keymap. Active selection and paged
+    # lists use their own keymaps and already know how to handle send-break.
+    zle -N _dotsh_dismiss_completion_list
+    zle -N _dotsh_dismiss_completion_list_vi _dotsh_dismiss_completion_list
+    bindkey -M emacs '^[' _dotsh_dismiss_completion_list
+    bindkey -M viins '^[' _dotsh_dismiss_completion_list_vi
+    bindkey -M vicmd '^[' _dotsh_dismiss_completion_list
+    bindkey -M menuselect '^[' send-break
+    bindkey -M listscroll '^[' send-break
+  fi
+  if [[ $widgets[zle-line-init] == user:zle-line-init ]]; then
+    zle zle-line-init
+  fi
+  if (( $+functions[_dotsh_mise_init_completion] && $+functions[compdef] )); then
+    _dotsh_mise_init_completion
+  fi
+  # Install Lig's widgets after the editor and history hooks, before input.
+  if [[ ! -v ZSH_EXECUTION_STRING && -z ${LIG_DISABLE-} &&
+        -n ${LIG_TTY-} && "$LIG_TTY" == "$TTY" ]] && (( $+commands[lig] )); then
+    # Keep Lig's ignore entry local until autosuggestions initializes its defaults.
+    if (( ! $+ZSH_AUTOSUGGEST_IGNORE_WIDGETS )); then
+      local -a ZSH_AUTOSUGGEST_IGNORE_WIDGETS
+    fi
+    if _cached_eval "$commands[lig]" init zsh post && (( $+functions[_lig_line_init] )); then
+      _lig_line_init
+    fi
+  fi
+  return 0
+}
+
+# First prompt only. Start at the bottom and let the SSH summary scroll into
+# place. This accounts for any number of keys and lines wrapped by the terminal.
+_dotsh_first_prompt() {
+  setopt localoptions extendedglob
+  local ssh_summary line
+  local -i ssh_rows=0 width
+
+  add-zsh-hook -d precmd _dotsh_first_prompt
+  if zstyle -T ':dotsh:ssh-local' show-ids; then
+    ssh_summary=$(ssh-ids)
+    [[ -z $ssh_summary ]] || ssh_summary+=$'\n'
+  fi
+  _dotsh_startup_ssh_close
+
+  if [[ -n $ssh_summary && $TERM != dumb ]] && (( COLUMNS > 0 )); then
+    # Offset the banner by the rows the summary will scroll back up.
+    for line in "${(@f)ssh_summary}"; do
+      line=${line//$'\e['[0-9\;]#m/}
+      width=${(m)#line}
+      (( ssh_rows += width > 0 ? (width + COLUMNS - 1) / COLUMNS : 1 ))
+    done
+    echoti cud "$ssh_rows" 2>/dev/null
+  fi
+  (( ! $+functions[_dotsh_show_fastfetch] )) || _dotsh_show_fastfetch
+
+  if [[ $TERM != dumb ]] && (( LINES > 0 )); then
+    echoti cup $(( LINES - 1 )) 0 2>/dev/null
+  fi
+  [[ -z $ssh_summary ]] || builtin print -r -- "$ssh_summary"
+
+  # Lig records the cursor row at this marker. Its own hook takes over after
+  # the first ZLE line initializes the Lig integration.
+  if [[ -z ${LIG_DISABLE-} && -n ${LIG_TTY-} && $LIG_TTY == "$TTY" ]] &&
+     (( $+commands[lig] )); then
+    builtin print -rn -- $'\e]6973;C;'"${PWD//[$'\a\e']/}"$'\a' >> "${LIG_OUT:-$TTY}"
+  fi
+  return 0
+}
+
+# Register the first prompt after the prompt theme and plugins have loaded.
+_dotsh_register_first_prompt() {
+  if [[ -o interactive && -o zle && ! -v ZSH_EXECUTION_STRING && -t 0 && -t 1 ]]; then
+    autoload -Uz add-zsh-hook
+    add-zsh-hook precmd _dotsh_first_prompt
+  else
+    _dotsh_startup_ssh_close
+  fi
+}
+
 # Run after Antidote has populated fpath and generated its static bundle. Check
 # the entry point, bundle, and selected vendor scripts for stale or missing
 # bytecode. Compile alongside the installed sources in the background. Save the
