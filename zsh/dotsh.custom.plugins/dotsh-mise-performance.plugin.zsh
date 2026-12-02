@@ -6,7 +6,7 @@
 # have changed.
 local mise_command=$_DOTSH_MISE_COMMAND
 local mise_binary=${commands[$mise_command]}
-local mise_cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
+local mise_cache_dir=${ZSH_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/zsh}
 local mise_activate_cache="$mise_cache_dir/${mise_command}-activate-lazy.zsh"
 local mise_activate_tmp="$mise_activate_cache.${$}.tmp"
 local mise_activate_raw_tmp="$mise_activate_cache.${$}.raw"
@@ -253,10 +253,10 @@ _dotsh_mise_prepare_completion_cache() {
   fi
 }
 
-# Load the generated completion after Zephyr initializes compdef at the first
-# prompt. Sourcing it during startup can delay the prompt.
+# Prepare completion once Zephyr has set up compdef. The generated function is
+# loaded only when native Mise completion is requested.
 _dotsh_mise_defer_completion() {
-  if (( $+functions[zsh-defer] )); then
+  if (( $+functions[zsh-defer] && ! ${+zsh_defer_options} )); then
     zsh-defer -m -p _dotsh_mise_init_completion
   else
     _dotsh_mise_init_completion

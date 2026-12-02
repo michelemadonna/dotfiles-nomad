@@ -1,6 +1,7 @@
 if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
   zmodload zsh/zprof
 fi
+builtin source "$DOTFILES_DIR/zsh/helpers/helpers.zsh" || return
 
 # Passa l'opzione a Lig prima che avvii la shell nel suo PTY.
 if [[ -o interactive && -z ${LIG_DISABLE-} ]]; then
@@ -41,27 +42,13 @@ fi
 # ==============================================================================
 # 1. COMPLETAMENTI CUSTOM GENERATI DA BINARI (Auto-rigenerazione su mtime -nt)
 # ==============================================================================
-ZSH_CUSTOM_COMP_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/completions"
+# Shared cache root for Mise, completions and other Zsh plugins.
+ZSH_CACHE_DIR=${ZSH_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/zsh}
+ZSH_CUSTOM_COMP_DIR="$ZSH_CACHE_DIR/completions"
 [[ -d "$ZSH_CUSTOM_COMP_DIR" ]] || mkdir -p "$ZSH_CUSTOM_COMP_DIR"
 fpath=("$ZSH_CUSTOM_COMP_DIR" $fpath)
 
-_zsh_gen_comp() {
-  local cmd="$1"
-  local gen_cmd="$2"
-  local bin_path="${commands[$cmd]}"
-  local out_file="$ZSH_CUSTOM_COMP_DIR/_$cmd"
 
-  [[ -z "$bin_path" ]] && return
-
-  if [[ ! -s "$out_file" || "$bin_path" -nt "$out_file" ]]; then
-    eval "$gen_cmd" >| "$out_file" 2>/dev/null
-    if [[ -s "$out_file" ]]; then
-      zcompile -U "$out_file" 2>/dev/null
-    else
-      rm -f "$out_file"
-    fi
-  fi
-}
 
 _zsh_gen_comp docker  "docker completion zsh"
 _zsh_gen_comp kubectl "kubectl completion zsh"
@@ -73,6 +60,13 @@ _zsh_gen_comp kubectl "kubectl completion zsh"
 # ==============================================================================
 # 2. CONFIGURAZIONE MODULI ZEPHYR & OH-MY-ZSH SSH-AGENT
 # ==============================================================================
+# Cache results produced by completion functions under the shared cache root.
+zstyle ':completion:*' use-cache yes
+zstyle ':completion:*' cache-path "$ZSH_CACHE_DIR/zcompcache"
+# Reuse Zephyr's completion dump and audit it only when the cache expires or
+# the completion search path changes.
+zstyle ':zephyr:plugin:completion' use-cache yes
+zstyle ':zephyr:plugin:color' use-cache yes
 zstyle ':zephyr:plugin:completion' use-cache 'yes'
 zstyle ':zephyr:plugin:editor' key-bindings 'emacs'
 
@@ -85,29 +79,25 @@ zstyle :omz:plugins:ssh-agent quiet yes
 zstyle :omz:plugins:ssh-agent honor-existing yes
 [[ "$OSTYPE" == "darwin"* ]] && zstyle :omz:plugins:ssh-agent helper macos
 
+# Completion styles
+# Matching
+#zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'm:{a-zA-Z}={A-Za-z} r:|[-_.]=* r:|=*' DA VERIFICARE
+# Menu
+zstyle ':completion:*' show-ambiguity '1;38;5;214'
+# Groups
+zstyle ':completion:*' group-order directories files
+zstyle ':completion:*' list-grouped false
+# Colors
+zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+# Files and directories
+zstyle ':completion:*' list-dirs-first true
+# Editors and file viewers
+zstyle ":completion:*:*:(bat|micro|nano|vim|${EDITOR:t}):*" file-sort modification
+# Options
+zstyle ':completion:*:options' list-colors '=--*=38;5;81' '=-*=38;5;114'
 
-# ==============================================================================
-# 3. ANTIDOTE (Caricamento Statico Zero-Runtime + Bootstrap Automatico)
-# ==============================================================================
-if [[ -n "$HOMEBREW_PREFIX" && -f "$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh" ]]; then
-  ANTIDOTE_BIN="$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh"
-else
-  ANTIDOTE_BIN="${ADOTDIR:-$HOME/.antidote}/antidote.zsh"
-  if [[ ! -f "$ANTIDOTE_BIN" ]]; then
-    mkdir -p "${ANTIDOTE_BIN:h}"
-    git clone --depth=1 https://github.com/mattmc3/antidote.git "${ANTIDOTE_BIN:h}" 2>/dev/null
-  fi
-fi
 
-zsh_plugins="${ZDOTDIR:-$HOME}/.zsh_plugins"
-if [[ ! -f "${zsh_plugins}.zsh" || "${zsh_plugins}.txt" -nt "${zsh_plugins}.zsh" ]]; then
-  if [[ -f "$ANTIDOTE_BIN" ]]; then
-    source "$ANTIDOTE_BIN"
-    antidote bundle <"${zsh_plugins}.txt" >|"${zsh_plugins}.zsh"
-    zcompile -U "${zsh_plugins}.zsh" 2>/dev/null
-  fi
-fi
-[[ -f "${zsh_plugins}.zsh" ]] && source "${zsh_plugins}.zsh"
+_antidote_load
 
 # Fissa nuovamente i percorsi prioritari in testa dopo i moduli Zephyr
 typeset -U path PATH
@@ -115,26 +105,7 @@ path=("./local/bin" "$HOME/.local/bin" $path)
 [[ "$OSTYPE" == "darwin"* && -d "/opt/local/bin" ]] && path=($path "/opt/local/bin" "/opt/local/sbin")
 export PATH
 
-# ==============================================================================
-# 4. CACHING NATIVO SU MTIME (-nt) & OH MY POSH (STREAMING 10->100 + PRE-WARM)
-# ==============================================================================
-_zsh_cached_eval() {
-  local name="$1"
-  local bin_path="${commands[$name]}"
-  local cmd="$2"
-  local cache_key="${3:-$name}"
-  local cache_file="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/eval-${cache_key}.zsh"
 
-  [[ -z "$bin_path" ]] && return
-
-  if [[ ! -s "$cache_file" || "$bin_path" -nt "$cache_file" ]]; then
-    mkdir -p "${cache_file:h}"
-    eval "$cmd" >| "$cache_file" 2>/dev/null
-    [[ -s "$cache_file" ]] && zcompile -U "$cache_file" 2>/dev/null
-  fi
-
-  [[ -s "$cache_file" ]] && source "$cache_file"
-}
 
 (( $+commands[docker-machine] )) && _zsh_cached_eval docker-machine "docker-machine env"
 
@@ -188,14 +159,21 @@ if [[ ${DOTSH_PROMPT:-} == ohmyposh ]] && (( $+commands[oh-my-posh] )); then
   fi
 fi
 
-# Mise: caricato in background tramite zsh-defer (0ms al 1° prompt, 100% compatibile)
-if (( $+commands[mise] )); then
+# Mise: attivazione, completamenti e compatibilità asdf dopo il primo prompt.
+if [[ ${DOTSH_USE_MISE:-true} == true ]] && (( $+commands[mise] )); then
   _zsh_load_mise() {
-
-    _zsh_cached_eval mise "mise activate zsh"
-    (( $+functions[_mise_hook] )) && _mise_hook
+    (( ${_zsh_mise_loaded:-0} )) && return 0
+    builtin source "$DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-mise.plugin.zsh" || return
+    typeset -gi _zsh_mise_loaded=1
+    if (( _DOTSH_MISE_CONTEXT_ACTIVE )); then
+      _dotsh_mise_precmd_hook
+    fi
   }
-  (( $+functions[zsh-defer] )) && zsh-defer -t 0.01 _zsh_load_mise || _zsh_load_mise
+  if (( $+functions[zsh-defer] )); then
+    zsh-defer -m -p -t 0.01 _zsh_load_mise
+  else
+    _zsh_load_mise
+  fi
 fi
 
 
@@ -353,23 +331,6 @@ if [[ -o interactive ]]; then
   add-zsh-hook precmd _zsh_bottom_prompt
 fi
 
-# ==============================================================================
-# 7. AUTO-COMPILAZIONE BYTECODE (.zwc) IN BACKGROUND
-# ==============================================================================
-_zsh_auto_compile() {
-  setopt local_options extended_glob null_glob
-  local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}"
-  local zdot="${ZDOTDIR:-$HOME}"
-  local f
-
-  for f in     "$HOME/.zshenv"(.N)     "$zdot"/.{zshrc,zprofile,zlogin}(.N)     "$zdot/.zsh_plugins.zsh"(.N)     "$zdot"/.zcompdump*(^*.zwc)(.N)     "$cache_dir"/zsh/*(^*.zwc)(.N)     "$cache_dir"/zephyr/*(^*.zwc)(.N); do
-    if [[ ! -f "${f}.zwc" || "$f" -nt "${f}.zwc" ]]; then
-      zcompile -U "$f" 2>/dev/null
-    fi
-  done
-}
-(( $+functions[zsh-defer] )) && zsh-defer _zsh_auto_compile || _zsh_auto_compile
-
 (( $+commands[python3] )) && alias python='command python3'
 
 # Disable spelling correction for command names and arguments.
@@ -386,6 +347,8 @@ TIMEFMT="%U user %S system %P cpu %*Es total"
 # >>> lig post >>>
 eval "$("/Users/michele/.local/bin/lig" init zsh post)"
 # <<< lig post <<<
+
+(( $+functions[zsh-defer] )) && zsh-defer _zsh_auto_compile || _zsh_auto_compile
 
 if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
   zprof

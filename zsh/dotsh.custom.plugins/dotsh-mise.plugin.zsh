@@ -105,6 +105,7 @@ _dotsh_mise_adapt_native_completion() {
 
 _dotsh_mise_init_completion() {
   emulate -L zsh
+  (( $+functions[compdef] )) || return 0
   if (( $+functions[_dotsh_mise_external_versions] )) &&
      [[ $functions[_mise] == $functions[_dotsh_mise_completion] ]]; then
     return 0
@@ -337,21 +338,21 @@ _dotsh_mise_init_completion() {
   }
 
   local mise_command=${_DOTSH_MISE_COMMAND:-mise}
-  local mise_completion_file="$ZSH_CACHE_DIR/completions/_$mise_command"
+  local mise_cache_dir=${ZSH_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/zsh}
+  local mise_completion_file="$mise_cache_dir/completions/_$mise_command"
   _dotsh_mise_prepare_completion_cache "$mise_command" "$mise_completion_file"
 
-  typeset -g -A _comps
   # Wait to source and adapt the generated Mise function until it is requested.
-  if [[ $mise_command != mise ]]; then
+  if [[ $mise_command == mise ]]; then
+    functions -c _dotsh_mise_completion _mise
+  else
     if [[ -s $mise_completion_file ]]; then
       builtin source "$mise_completion_file"
     else
       autoload -Uz _$mise_command
     fi
   fi
-  _comps[$mise_command]=_$mise_command
-
-  functions -c _dotsh_mise_completion _mise
+  compdef "_$mise_command" "$mise_command"
 }
 
 # Wrap mise to update .tool-versions on `mise use`; preserve its native completion
@@ -359,7 +360,8 @@ _dotsh_mise_init_completion() {
 _dotsh_mise_native_completion() {
   if (( ! $+functions[_mise_orig] )); then
     local mise_command=${_DOTSH_MISE_COMMAND:-mise}
-    local mise_completion_file="$ZSH_CACHE_DIR/completions/_$mise_command"
+    local mise_cache_dir=${ZSH_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/zsh}
+    local mise_completion_file="$mise_cache_dir/completions/_$mise_command"
     if [[ -s $mise_completion_file ]] && builtin source "$mise_completion_file" &&
        [[ $functions[_mise] != $functions[_dotsh_mise_completion] ]]; then
       _dotsh_mise_adapt_native_completion
@@ -418,7 +420,8 @@ _dotsh_mise_completion() {
       for version in "${versions[@]}"; do
         specs+=("$runtime@$version")
         executable=${version_sources[$version]}
-        descriptions+=("$runtime@$version${executable:+  [detected at $executable]}")
+        # Lig uses the same description separator as Mise's native completer.
+        descriptions+=("$runtime@$version${executable:+ -- detected at $executable}")
       done
       compadd -Q -S '' -V mise-versions -d descriptions -- "${specs[@]}"
       return 0
