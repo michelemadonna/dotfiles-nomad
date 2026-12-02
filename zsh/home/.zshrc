@@ -71,8 +71,16 @@ zstyle ':zephyr:plugin:completion' use-cache 'yes'
 zstyle ':zephyr:plugin:editor' key-bindings 'emacs'
 
 # Configurazione plugin ssh-agent (Oh My Zsh)
+if [[ $DOTSH_SSH_ASKPASS_REQUIRE == true ]]; then
+  export SSH_ASKPASS_REQUIRE=force
+fi
+
 # lazy yes: chiede passphrase solo on-demand per chiavi NON nel Portachiavi
-zstyle :omz:plugins:ssh-agent lazy no
+if [[ $DOTSH_SSH_LOAD_KEY == true ]]; then
+  zstyle :omz:plugins:ssh-agent lazy no
+else  
+  zstyle :omz:plugins:ssh-agent lazy yes
+fi
 # Avvia l'agente SSH (veloce ~2ms, non chiede passphrase se non specifichi identities)
 zstyle :omz:plugins:ssh-agent agent-forwarding yes
 zstyle :omz:plugins:ssh-agent quiet yes
@@ -104,7 +112,7 @@ typeset -U path PATH
 path=("./local/bin" "$HOME/.local/bin" $path)
 [[ "$OSTYPE" == "darwin"* && -d "/opt/local/bin" ]] && path=($path "/opt/local/bin" "/opt/local/sbin")
 export PATH
-
+fpath=("$ZSH_CUSTOM_COMP_DIR" $fpath)
 
 
 (( $+commands[docker-machine] )) && _zsh_cached_eval docker-machine "docker-machine env"
@@ -226,7 +234,7 @@ if [[ -o interactive ]]; then
     local -a output_lines
 
     # --- A. FASTFETCH ---
-    if (( $+commands[fastfetch] )); then
+    if (( $+commands[fastfetch] )) && _dotsh_show_fastfetch; then
       local _ff_out
       _ff_out="$(fastfetch --pipe false 2>/dev/null)"
       if [[ -n "$_ff_out" ]]; then
@@ -238,14 +246,17 @@ if [[ -o interactive ]]; then
       fi
     fi
 
-    output_lines+=("🔑 Chiavi SSH attive:")
-
-    if (( $+commands[ssh-add] )); then
-      # Assicura che ssh-agent sia attivo anche se caricato in defer
-      if [[ -z "$SSH_AUTH_SOCK" ]] && (( $+functions[_start_agent] )); then
+    if (( $+commands[ssh-add] )) && [[ $DOTSH_SSH_LOAD_KEY == true || $DOTSH_SSH_SHOW_KEY == true ]]; then
+      if [[ -z "${SSH_AUTH_SOCK:-}" ]] && (( $+functions[_start_agent] )); then
         _start_agent
       fi
+    fi
 
+    if [[ $DOTSH_SSH_SHOW_KEY == true ]]; then
+      output_lines+=("🔑 Chiavi SSH attive:")
+    fi
+
+    if (( $+commands[ssh-add] )) && [[ $DOTSH_SSH_LOAD_KEY == true || $DOTSH_SSH_SHOW_KEY == true ]]; then
       typeset -A _ssh_pub_comments
       local _pub _fp _loaded_keys _line _label _cfg _id _content _priv
       local -a _parts _pub_files _priv_files
@@ -270,56 +281,51 @@ if [[ -o interactive ]]; then
       done
       typeset -U _pub_files
 
-      # Ricava le chiavi private corrispondenti ai .pub trovati (incluse quelle in config)
-      for _pub in "${_pub_files[@]}"; do
-        _priv="${_pub%.pub}"
-        [[ -f "$_priv" ]] && _priv_files+=("$_priv")
-      done
-      typeset -U _priv_files
+      if [[ $DOTSH_SSH_LOAD_KEY == true && -z ${SSH_CLIENT-} && -z ${SSH_CONNECTION-} ]]; then
+        if [[ $OSTYPE == darwin* ]]; then
+          ssh-add --apple-load-keychain &>/dev/null
+        else
+          for _pub in "${_pub_files[@]}"; do
+            _priv="${_pub%.pub}"
+            [[ -f "$_priv" ]] && _priv_files+=("$_priv")
+          done
+          typeset -U _priv_files
+          if (( ${#_priv_files} > 0 )); then
+            SSH_ASKPASS_REQUIRE=${SSH_ASKPASS_REQUIRE:-never} setsid ssh-add "${_priv_files[@]}" </dev/null &>/dev/null
+          fi
+        fi
+      fi
 
-      # 3. Carica le chiavi nell'agente senza MAI chiedere password interattive
-      if [[ "$OSTYPE" == "darwin"* ]]; then
-        # Su macOS carica SOLO le chiavi già salvate nel Portachiavi (zero prompt password)
-        ssh-add --apple-load-keychain &>/dev/null
-      else
-        # Su Linux raccoglie le chiavi private e le carica staccando il terminale (setsid)
+      if [[ $DOTSH_SSH_SHOW_KEY == true ]]; then
+        # 4. Mappa fingerprint -> commento reale per ogni file .pub trovato
         for _pub in "${_pub_files[@]}"; do
-          _priv="${_pub%.pub}"
-          [[ -f "$_priv" ]] && _priv_files+=("$_priv")
-        done
-        typeset -U _priv_files
-
-        if (( ${#_priv_files} > 0 )); then
-          SSH_ASKPASS_REQUIRE=never setsid ssh-add "${_priv_files[@]}" </dev/null &>/dev/null
-        fi
-      fi
-
-      # 4. Mappa fingerprint -> commento reale per ogni file .pub trovato
-      for _pub in "${_pub_files[@]}"; do
-        _parts=(${="$(ssh-keygen -lf "$_pub" 2>/dev/null)"})
-        _fp="${_parts[2]}"
-        _content="$(<"$_pub")"
-        _parts=(${=_content})
-        if [[ -n "$_fp" && ${#_parts} -ge 3 ]]; then
-          _ssh_pub_comments[$_fp]="${(j: :)_parts[3,-1]}"
-        fi
-      done
-
-      # 5. Legge le chiavi effettivamente attive nell'agente e formatta l'output
-      _loaded_keys="$(ssh-add -l 2>/dev/null)"
-      if [[ $? -eq 0 && -n "$_loaded_keys" ]]; then
-        for _line in ${(f)_loaded_keys}; do
-          _parts=(${=_line})
+          _parts=(${="$(ssh-keygen -lf "$_pub" 2>/dev/null)"})
           _fp="${_parts[2]}"
-          _label="${_ssh_pub_comments[$_fp]:-${(j: :)_parts[3,-2]}}"
-          output_lines+=("  • ${_fp} ${_parts[-1]} — %F{cyan}%B${_label}%b%f")
+          _content="$(<"$_pub")"
+          _parts=(${=_content})
+          if [[ -n "$_fp" && ${#_parts} -ge 3 ]]; then
+            _ssh_pub_comments[$_fp]="${(j: :)_parts[3,-1]}"
+          fi
         done
-      else
-        output_lines+=("  %F{242}(nessuna chiave attiva)%f")
+
+        # 5. Legge le chiavi effettivamente attive nell'agente e formatta l'output
+        _loaded_keys="$(ssh-add -l 2>/dev/null)"
+        if [[ $? -eq 0 && -n "$_loaded_keys" ]]; then
+          for _line in ${(f)_loaded_keys}; do
+            _parts=(${=_line})
+            _fp="${_parts[2]}"
+            _label="${_ssh_pub_comments[$_fp]:-${(j: :)_parts[3,-2]}}"
+            output_lines+=("  • ${_fp} ${_parts[-1]} — %F{cyan}%B${_label}%b%f")
+          done
+        else
+          output_lines+=("  %F{242}(nessuna chiave attiva)%f")
+        fi
       fi
-    else
+    elif [[ $DOTSH_SSH_SHOW_KEY == true ]]; then
       output_lines+=("  %F{red}(ssh-add non trovato)%f")
     fi
+
+    (( ${#output_lines} )) || return 0
 
     # Posiziona in basso, stampa le righe + 1 riga vuota; subito dopo Oh My Posh disegna il prompt
     echoti cup $((LINES - 1)) 0 2>/dev/null
@@ -331,6 +337,10 @@ if [[ -o interactive ]]; then
   add-zsh-hook precmd _zsh_bottom_prompt
 fi
 
+
+# Some miscellaneous aliases and functions for Zsh.
+alias _dig=dogggo _ping=gping _hex=hexyl _curl=http _ps=procs _top=btop
+alias _ls='command ls' nodejs='node'
 (( $+commands[python3] )) && alias python='command python3'
 
 # Disable spelling correction for command names and arguments.

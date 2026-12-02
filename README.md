@@ -66,15 +66,15 @@ The three SSH settings are independent and default to `false`.
 
 | Config key | Zsh variable | Effect when enabled |
 | --- | --- | --- |
-| `LOAD_SSH_KEY` | `DOTSH_SSH_LOAD_KEY` | Tries to add supported local identities to the SSH agent at Zsh startup. With this setting off, use `ssh-load` to add keys on demand. |
+| `LOAD_SSH_KEY` | `DOTSH_SSH_LOAD_KEY` | Tries to add supported local identities to the SSH agent at Zsh startup. With this setting off, run `ssh-add` with the path to the key you want to load. |
 | `SHOW_SSH_KEY` | `DOTSH_SSH_SHOW_KEY` | Shows the fingerprints reported by the active agent at startup, including keys that were already loaded. |
 | `ASKPASS_REQUIRE` | `DOTSH_SSH_ASKPASS_REQUIRE` | Sets `SSH_ASKPASS_REQUIRE=force` for SSH commands in the shell, including commands run after startup. The configured askpass helper must be available. |
 
 `SHOW_FASTFETCH` is saved as `DOTSH_SHOW_FASTFETCH`. Use `always` to show the
 overview in eligible interactive shells, `first-pty` to also require the first
 active terminal, or `never` to skip the overview and its optional installation.
-Both display modes retain the filters for detected editor and tmux shells and
-skip shells that inherit a marker from a previous display. The first-PTY check
+Both display modes retain the filters for detected editor and tmux shells.
+Only `first-pty` skips shells that inherit a marker from a previous display. The first-PTY check
 counts only the sessions belonging to the terminal process that started the
 shell. A session wrapped by Lig counts once. The wizard defaults to `never`
 and a fresh non-interactive install defaults to `first-pty`. Existing

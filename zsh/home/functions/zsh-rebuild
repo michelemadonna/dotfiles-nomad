@@ -10,6 +10,9 @@ rm -rf "$cache_dir/zsh" "$cache_dir/zephyr" "$cache_dir/oh-my-posh"
 (( $+commands[oh-my-posh] )) && oh-my-posh cache clear >/dev/null 2>&1
 rm -f "$zdot"/.zcompdump*(.N) "$HOME"/.zcompdump*(.N)
 rm -f "$zdot/.zsh_plugins.zsh" "$zdot/.zsh_plugins.zsh.zwc"
+rm -f "$zdot/../dotsh.custom.plugins"/*.zwc
+
+
 
 echo "🧹 2. Rimozione vecchi file compilati (.zwc)..."
 rm -f "$HOME/.zshenv.zwc" "$zdot"/.{zshrc,zprofile,zlogin}.zwc
@@ -17,8 +20,8 @@ rm -f "$zfunc_dir"/*.zwc
 rm -rf "${ANTIDOTE_HOME:-$cache_dir/antidote}"/**/*.zwc
 
 echo "⚡ 3. Compilazione bytecode (.zwc)..."
-for file in "$HOME/.zshenv"(.N) "$zdot"/.{zshrc,zprofile,zlogin}(.N) "$zfunc_dir"/zsh-*(.N); do
-  zcompile -U "$file" && ((count++))
+for f in     "$HOME/.zshenv"(.N)     "$zdot"/.{zshrc,zprofile,zlogin}(.N)     "$zdot/.zsh_plugins.zsh"(.N)     "$zdot"/.zcompdump*(^*.zwc)(.N)    "$zdot/../helpers"/*.zsh(.N)  "$zdot/../dotsh.custom.plugins"/*.zsh(.N)  "$cache_dir"/zsh/*(^*.zwc)(.N)     "$cache_dir"/zephyr/*(^*.zwc)(.N); do
+  zcompile -U "$f" && ((count++))
 done
 
 echo "✅ Compilati $count file principali in .zwc."
