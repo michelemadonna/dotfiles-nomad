@@ -9,7 +9,9 @@ if [[ -o interactive && -z ${LIG_DISABLE-} ]]; then
 fi
 
 # >>> lig pre >>>
-eval "$("/Users/michele/.local/bin/lig" init zsh pre)"
+if [[ -z ${LIG_DISABLE-} ]]; then
+  eval "$("/Users/michele/.local/bin/lig" init zsh pre)"
+fi
 # <<< lig pre <<<
 
 # Lig can restore every row after the visible area is cleared.
@@ -69,6 +71,7 @@ zstyle ':completion:*' cache-path "$ZSH_CACHE_DIR/zcompcache"
 # the completion search path changes.
 zstyle ':zephyr:plugin:completion' use-cache yes
 zstyle ':zephyr:plugin:color' use-cache yes
+zstyle ':zephyr:plugin:homebrew' use-cache yes
 zstyle ':zephyr:plugin:editor' key-bindings 'emacs'
 
 # Oh My Zsh ssh-agent plugin configuration
@@ -103,6 +106,7 @@ zstyle ":completion:*:*:(bat|micro|nano|vim|${EDITOR:t}):*" file-sort modificati
 zstyle ':completion:*:options' list-colors '=--*=38;5;81' '=-*=38;5;114'
 
 
+_dotsh_use_ssh_agent() { [[ ${DOTSH_SSH_DISABLE:-0} != 1 ]]; }
 _antidote_load
 
 # Restore priority paths after loading the Zephyr modules.
@@ -349,7 +353,9 @@ REPORTTIME=${REPORTTIME:-2}
 TIMEFMT="%U user %S system %P cpu %*Es total"
 
 # >>> lig post >>>
-eval "$("/Users/michele/.local/bin/lig" init zsh post)"
+if [[ -z ${LIG_DISABLE-} ]]; then
+  eval "$("/Users/michele/.local/bin/lig" init zsh post)"
+fi
 # <<< lig post <<<
 
 (( $+functions[zsh-defer] )) && zsh-defer _zsh_auto_compile || _zsh_auto_compile

@@ -15,13 +15,13 @@ mattmc3/zephyr path:plugins/zfunctions
 zsh-users/zsh-completions kind:fpath path:src
 
 # Initialize the agent before the precmd banner.
-ohmyzsh/ohmyzsh path:plugins/ssh-agent
+ohmyzsh/ohmyzsh path:plugins/ssh-agent conditional:_dotsh_use_ssh_agent
 
 # Modules and plugins deferred until after the first prompt.
 mattmc3/zephyr path:plugins/compstyle kind:defer
 mattmc3/zephyr path:plugins/completion kind:defer
 ohmyzsh/ohmyzsh path:plugins/sudo kind:defer
-ohmyzsh/ohmyzsh path:plugins/macos kind:defer
+ohmyzsh/ohmyzsh path:plugins/macos kind:defer conditional:is-macos
 
 zsh-users/zsh-autosuggestions kind:defer
 zdharma-continuum/fast-syntax-highlighting kind:defer

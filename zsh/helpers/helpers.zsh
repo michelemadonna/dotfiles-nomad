@@ -127,18 +127,17 @@ _dotsh_show_fastfetch() {
 # ==============================================================================
 _antidote_load() {
 
-	if [[ -n "$HOMEBREW_PREFIX" && -f "$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh" ]]; then
-	  ANTIDOTE_BIN="$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh"
-	else
-	  ANTIDOTE_BIN="${ADOTDIR:-$HOME/.antidote}/antidote.zsh"
-	  if [[ ! -f "$ANTIDOTE_BIN" ]]; then
-	    mkdir -p "${ANTIDOTE_BIN:h}"
-	    git clone --depth=1 https://github.com/mattmc3/antidote.git "${ANTIDOTE_BIN:h}" 2>/dev/null
-	  fi
-	fi
-
 	zsh_plugins="${ZDOTDIR:-$HOME}/.zsh_plugins"
 	if [[ ! -f "${zsh_plugins}.zsh" || "${zsh_plugins}.txt" -nt "${zsh_plugins}.zsh" ]]; then
+	  if [[ -n "$HOMEBREW_PREFIX" && -f "$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh" ]]; then
+	    ANTIDOTE_BIN="$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh"
+	  else
+	    ANTIDOTE_BIN="${ADOTDIR:-$HOME/.antidote}/antidote.zsh"
+	    if [[ ! -f "$ANTIDOTE_BIN" ]]; then
+	      mkdir -p "${ANTIDOTE_BIN:h}"
+	      git clone --depth=1 https://github.com/mattmc3/antidote.git "${ANTIDOTE_BIN:h}" 2>/dev/null
+	    fi
+	  fi
 	  if [[ -f "$ANTIDOTE_BIN" ]]; then
 	    source "$ANTIDOTE_BIN"
 	    antidote bundle <"${zsh_plugins}.txt" >|"${zsh_plugins}.zsh"

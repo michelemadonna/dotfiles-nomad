@@ -70,6 +70,9 @@ The three SSH settings are independent and default to `false`.
 | `SHOW_SSH_KEY` | `DOTSH_SSH_SHOW_KEY` | Shows the fingerprints reported by the active agent at startup, including keys that were already loaded. |
 | `ASKPASS_REQUIRE` | `DOTSH_SSH_ASKPASS_REQUIRE` | Sets `SSH_ASKPASS_REQUIRE=force` for SSH commands in the shell, including commands run after startup. With this setting off, the shell preserves any inherited value. The configured askpass helper must be available. |
 
+For startup benchmarks without SSH, set `DOTSH_SSH_DISABLE=1` to skip the
+agent plugin and set the three SSH options above to `false`.
+
 `SHOW_FASTFETCH` is saved as `DOTSH_SHOW_FASTFETCH`. Use `always` to show the
 overview in eligible interactive shells, `first-pty` to also require the first
 active terminal, or `never` to skip the overview and its optional installation.
