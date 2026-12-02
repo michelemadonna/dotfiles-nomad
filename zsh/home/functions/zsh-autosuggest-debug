@@ -1,0 +1,154 @@
+#autoload
+emulate -L zsh
+
+case "${1:-}" in
+  start)
+    if (( $# > 2 )) || [[ $# == 2 && $2 != --text ]]; then
+      print -u2 -r -- 'Usage: zsh-autosuggest-debug start [--text]'
+      return 2
+    fi
+    if (( ${+_dotsh_asdebug_wrappers} )); then
+      print -u2 -r -- "Already recording: $_dotsh_asdebug_dir/trace.log"
+      return 1
+    fi
+    if [[ ! -o interactive ]] || (( ! ${+functions[_zsh_autosuggest_suggest]} )); then
+      print -u2 -r -- 'Start the debugger in an interactive shell with zsh-autosuggestions loaded.'
+      return 1
+    fi
+
+    zmodload zsh/datetime && zmodload zsh/system || return 1
+    local tmp_root=${TMPDIR:-/tmp} log_dir
+    log_dir=$(command mktemp -d "${tmp_root:A}/zsh-autosuggest-debug.XXXXXXXX") || return 1
+    if ! (umask 077; : > "$log_dir/trace.log" && : > "$log_dir/active"); then
+      command rm -f -- "$log_dir/trace.log" "$log_dir/active"
+      command rmdir -- "$log_dir"
+      return 1
+    fi
+
+    typeset -g _dotsh_asdebug_dir=$log_dir
+    typeset -gi _dotsh_asdebug_text=$(( $# == 2 ))
+    typeset -g _dotsh_asdebug_rprompt=${RPROMPT-}
+    typeset -gA _dotsh_asdebug_wrappers=()
+
+    _dotsh_asdebug_write() {
+      # The workers inherit these functions. The marker lets stop silence them too.
+      [[ -f "$_dotsh_asdebug_dir/active" && -f "$_dotsh_asdebug_dir/trace.log" ]] || return 0
+      { builtin print -r -- "time=$EPOCHREALTIME pid=${sysparams[pid]} $1" >> "$_dotsh_asdebug_dir/trace.log"; } 2>/dev/null
+      return 0
+    }
+
+    _dotsh_asdebug_zle() {
+      local event=$1
+      local buffer=${BUFFER-} ghost=${POSTDISPLAY-} right=${RPROMPT-}
+      local -i right_changed=0
+      [[ $right == "$_dotsh_asdebug_rprompt" ]] || right_changed=1
+      _dotsh_asdebug_rprompt=$right
+      local record="event=$event widget=${LASTWIDGET:-none} cursor=${CURSOR:--1} columns=$COLUMNS lines=$LINES"
+      record+=" buffer_chars=${#buffer} ghost_chars=${#ghost} ps1_chars=${#PS1}"
+      record+=" rprompt_chars=${#right} rprompt_changed=$right_changed"
+      if [[ $event == applied ]]; then
+        record+=" candidate_chars=${#2} worker_pid=${_dotsh_asdebug_reply_pid:-${sysparams[pid]}}"
+      fi
+      if (( _dotsh_asdebug_text )); then
+        record+=" buffer=${(qqqq)buffer} ghost=${(qqqq)ghost}"
+      fi
+      _dotsh_asdebug_write "$record"
+    }
+
+    _dotsh_asdebug_redraw() {
+      _dotsh_asdebug_zle redraw
+    }
+
+    _dotsh_asdebug_call() {
+      local _dotsh_asdebug_target=$1
+      local _dotsh_asdebug_reply_pid=${_dotsh_asdebug_reply_pid-}
+      shift
+      if [[ $_dotsh_asdebug_target == _zsh_autosuggest_async_response ]]; then
+        _dotsh_asdebug_reply_pid=${_ZSH_AUTOSUGGEST_CHILD_PID-}
+      fi
+      "_dotsh_asdebug_saved_$_dotsh_asdebug_target" "$@"
+      local _dotsh_asdebug_result=$?
+      case $_dotsh_asdebug_target in
+        _zsh_autosuggest_strategy_*)
+          local prefix=${1-} candidate=${suggestion-} suffix=
+          local record="event=strategy strategy=${_dotsh_asdebug_target#_zsh_autosuggest_strategy_}"
+          record+=" buffer_chars=${#prefix} candidate_chars=${#candidate} status=$_dotsh_asdebug_result"
+          if [[ -n $candidate && $candidate == "$prefix"* ]]; then
+            suffix=${candidate#"$prefix"}
+            record+=" matched=1"
+          else
+            record+=" matched=0"
+          fi
+          record+=" ghost_chars=${#suffix}"
+          if (( _dotsh_asdebug_text )); then
+            record+=" buffer=${(qqqq)prefix} ghost=${(qqqq)suffix}"
+          fi
+          _dotsh_asdebug_write "$record"
+          ;;
+        _zsh_autosuggest_suggest) _dotsh_asdebug_zle applied "${1-}" ;;
+      esac
+      return $_dotsh_asdebug_result
+    }
+
+    autoload -Uz add-zle-hook-widget
+    if ! add-zle-hook-widget line-pre-redraw _dotsh_asdebug_redraw; then
+      zsh-autosuggest-debug stop >/dev/null
+      return 1
+    fi
+
+    local -Ua targets=(_zsh_autosuggest_suggest _zsh_autosuggest_async_response)
+    local -a strategies=(${=ZSH_AUTOSUGGEST_STRATEGY})
+    local target
+    targets+=("${strategies[@]/#/_zsh_autosuggest_strategy_}")
+    for target in "${targets[@]}"; do
+      (( ${+functions[$target]} )) || continue
+      functions[_dotsh_asdebug_saved_$target]=${functions[$target]}
+      functions[$target]="_dotsh_asdebug_call ${(q)target} \"\$@\""
+      _dotsh_asdebug_wrappers[$target]=${functions[$target]}
+    done
+    local mode=metadata
+    (( _dotsh_asdebug_text )) && mode=text
+    _dotsh_asdebug_write "event=start mode=$mode zsh=$ZSH_VERSION term=${(qqqq)TERM} terminal=${(qqqq)TERM_PROGRAM} columns=$COLUMNS lines=$LINES strategies=${(j:,:)strategies} rprompt_indent=${ZLE_RPROMPT_INDENT:-1}"
+    print -r -- "$_dotsh_asdebug_dir/trace.log"
+    ;;
+  stop)
+    if (( $# != 1 )); then
+      print -u2 -r -- 'Usage: zsh-autosuggest-debug stop'
+      return 2
+    fi
+    if (( ! ${+_dotsh_asdebug_wrappers} )); then
+      print -u2 -r -- 'Autosuggestion debugging is inactive.'
+      return 1
+    fi
+    command rm -f -- "$_dotsh_asdebug_dir/active" || return 1
+    add-zle-hook-widget -d line-pre-redraw _dotsh_asdebug_redraw 2>/dev/null
+    local target
+    for target in "${(@k)_dotsh_asdebug_wrappers}"; do
+      # A plugin may have been reloaded since start.
+      if [[ ${functions[$target]-} == "${_dotsh_asdebug_wrappers[$target]}" ]]; then
+        functions[$target]=${functions[_dotsh_asdebug_saved_$target]}
+      fi
+      unfunction "_dotsh_asdebug_saved_$target"
+    done
+    unfunction _dotsh_asdebug_call _dotsh_asdebug_redraw _dotsh_asdebug_zle _dotsh_asdebug_write
+    unset _dotsh_asdebug_wrappers _dotsh_asdebug_text _dotsh_asdebug_rprompt
+    print -r -- "$_dotsh_asdebug_dir/trace.log"
+    ;;
+  status)
+    if (( $# != 1 )); then
+      print -u2 -r -- 'Usage: zsh-autosuggest-debug status'
+      return 2
+    fi
+    if (( ${+_dotsh_asdebug_wrappers} )); then
+      print -r -- "Recording: $_dotsh_asdebug_dir/trace.log"
+    elif [[ -n ${_dotsh_asdebug_dir-} ]]; then
+      print -r -- "Inactive. Last log: $_dotsh_asdebug_dir/trace.log"
+    else
+      print -r -- 'Inactive.'
+    fi
+    ;;
+  *)
+    print -u2 -r -- 'Usage: zsh-autosuggest-debug {start [--text]|stop|status}'
+    return 2
+    ;;
+esac

@@ -1,3 +1,7 @@
+if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
+  zmodload zsh/zprof
+fi
+
 # Passa l'opzione a Lig prima che avvii la shell nel suo PTY.
 if [[ -o interactive && -z ${LIG_DISABLE-} ]]; then
   export LIG_NO_SCROLL=1
@@ -112,13 +116,14 @@ path=("./local/bin" "$HOME/.local/bin" $path)
 export PATH
 
 # ==============================================================================
-# 4. CACHING NATIVO SU MTIME (-nt) & OH MY POSH (STREAMING 0->100 + PRE-WARM)
+# 4. CACHING NATIVO SU MTIME (-nt) & OH MY POSH (STREAMING 10->100 + PRE-WARM)
 # ==============================================================================
 _zsh_cached_eval() {
   local name="$1"
   local bin_path="${commands[$name]}"
   local cmd="$2"
-  local cache_file="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/eval-${name}.zsh"
+  local cache_key="${3:-$name}"
+  local cache_file="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/eval-${cache_key}.zsh"
 
   [[ -z "$bin_path" ]] && return
 
@@ -133,10 +138,9 @@ _zsh_cached_eval() {
 
 (( $+commands[docker-machine] )) && _zsh_cached_eval docker-machine "docker-machine env"
 
-# Oh My Posh: Streaming 0 al 1° prompt -> 100 dopo il 1° prompt + Pre-warm parallelo
+# Oh My Posh: timeout di 10 ms al primo render, 100 ms ai successivi.
 if [[ ${DOTSH_PROMPT:-} == ohmyposh ]] && (( $+commands[oh-my-posh] )); then
-  export POSH_STREAMING=0
-  
+  export POSH_STREAMING=10
   if [[ -f $DOTSH_OH_MY_POSH_CONFIG ]]; then
       if [[ -o interactive ]]; then
         (
@@ -144,18 +148,57 @@ if [[ ${DOTSH_PROMPT:-} == ohmyposh ]] && (( $+commands[oh-my-posh] )); then
           oh-my-posh print primary --config "$DOTSH_OH_MY_POSH_CONFIG" >/dev/null 2>&1 &!
         )
       fi
-      _zsh_cached_eval oh-my-posh "oh-my-posh init zsh --config '$DOTSH_OH_MY_POSH_CONFIG'"
+
+      _zsh_cached_eval oh-my-posh "oh-my-posh init zsh --config '$DOTSH_OH_MY_POSH_CONFIG'" oh-my-posh-streaming-10
+      if [[ -o interactive && ${_omp_enable_streaming:-0} == 1 ]]; then
+        # Oh My Posh registra il suo precmd durante init. Questo hook gira dopo.
+        autoload -Uz add-zsh-hook
+        _dotsh_omp_use_steady_timeout() {
+          export POSH_STREAMING=100
+          add-zsh-hook -d precmd _dotsh_omp_use_steady_timeout
+        }
+        add-zsh-hook precmd _dotsh_omp_use_steady_timeout
+      fi
+      () {
+        local render=${functions[_omp_render_tooltip]-}
+        local restore=${functions[_omp_restore_rprompt]-}
+        local render_lookup='_omp_tooltip_command="$tooltip_command"'
+        local restore_lookup='_omp_tooltip_command="$current_command"'
+        [[ $render == *"$render_lookup"*'RPROMPT=$tooltip'* &&
+           $restore == *"$restore_lookup"*'RPROMPT=$(_omp_get_prompt tooltip --command="$current_command")'* ]] || return 0
+
+        # Memorizza solo il comando del tooltip effettivamente visibile.
+        _dotsh_omp_update_tooltip() {
+          local tooltip=$(_omp_get_prompt tooltip --command="$1")
+          if [[ -n $tooltip ]]; then
+            _omp_tooltip_command=$1
+            RPROMPT=$tooltip
+          elif [[ -n $_omp_tooltip_command ]]; then
+            _omp_tooltip_command=
+            RPROMPT=$(_omp_get_prompt right)
+          else
+            return 0
+          fi
+          zle .reset-prompt
+        }
+
+        functions[_omp_render_tooltip]="${render%%"$render_lookup"*}_dotsh_omp_update_tooltip \"\$tooltip_command\""
+        functions[_omp_restore_rprompt]="${restore%%"$restore_lookup"*}_dotsh_omp_update_tooltip \"\$current_command\""
+      }
   fi
 fi
 
 # Mise: caricato in background tramite zsh-defer (0ms al 1° prompt, 100% compatibile)
 if (( $+commands[mise] )); then
   _zsh_load_mise() {
+
     _zsh_cached_eval mise "mise activate zsh"
     (( $+functions[_mise_hook] )) && _mise_hook
   }
   (( $+functions[zsh-defer] )) && zsh-defer -t 0.01 _zsh_load_mise || _zsh_load_mise
 fi
+
+
 
 # ==============================================================================
 # 5. OTTIMIZZAZIONE & KEYBINDINGS PLUGIN
@@ -164,8 +207,14 @@ ZSH_AUTOSUGGEST_USE_ASYNC=1
 ZSH_AUTOSUGGEST_MANUAL_REBIND=1
 ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
 ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+# 1. Evita il bug di ZLE che cancella LPROMPT/RPROMPT quando premi Backspace con ghost text attivo
+ZSH_AUTOSUGGEST_CLEAR_WIDGETS+=(backward-delete-char delete-char)
+# Bracketed paste on: multi-line pastes do NOT auto-run
+set zle_bracketed_paste
+ZSH_AUTOSUGGEST_CLEAR_WIDGETS+=(bracketed-paste)
 
 _zsh_bind_deferred_keys() {
+
   bindkey '^[[A' history-substring-search-up
   bindkey '^[[B' history-substring-search-down
   [[ -n "$terminfo[kcuu1]" ]] && bindkey "$terminfo[kcuu1]" history-substring-search-up
@@ -197,6 +246,20 @@ if [[ -o interactive ]]; then
     add-zsh-hook -d precmd _zsh_startup_ssh_banner
 
     local -a output_lines
+
+    # --- A. FASTFETCH ---
+    if (( $+commands[fastfetch] )); then
+      local _ff_out
+      _ff_out="$(fastfetch --pipe false 2>/dev/null)"
+      if [[ -n "$_ff_out" ]]; then
+        while [[ "$_ff_out" == *$'\n' ]]; do
+          _ff_out="${_ff_out%$'\n'}"
+        done
+        output_lines+=("${(f)_ff_out}")
+        output_lines+=("")
+      fi
+    fi
+
     output_lines+=("🔑 Chiavi SSH attive:")
 
     if (( $+commands[ssh-add] )); then
@@ -290,9 +353,6 @@ if [[ -o interactive ]]; then
   add-zsh-hook precmd _zsh_bottom_prompt
 fi
 
-fastfetch --pipe false
-
-
 # ==============================================================================
 # 7. AUTO-COMPILAZIONE BYTECODE (.zwc) IN BACKGROUND
 # ==============================================================================
@@ -309,6 +369,24 @@ _zsh_auto_compile() {
   done
 }
 (( $+functions[zsh-defer] )) && zsh-defer _zsh_auto_compile || _zsh_auto_compile
+
+(( $+commands[python3] )) && alias python='command python3'
+
+# Disable spelling correction for command names and arguments.
+unsetopt CORRECT CORRECT_ALL
+
+# GPG / PINENTRY
+[[ -t 0 && -n $TTY ]] && export GPG_TTY=$TTY
+
+## Long running processes should return time after they complete. Specified
+## in seconds.
+REPORTTIME=${REPORTTIME:-2}
+TIMEFMT="%U user %S system %P cpu %*Es total"
+
 # >>> lig post >>>
 eval "$("/Users/michele/.local/bin/lig" init zsh post)"
 # <<< lig post <<<
+
+if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
+  zprof
+fi
