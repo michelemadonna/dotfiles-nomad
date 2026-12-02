@@ -1,16 +1,16 @@
 #autoload
-echo "⬆️  1. Aggiornamento di Antidote, moduli Zephyr e plugin..."
+echo "⬆️  1. Updating Antidote, Zephyr modules, and plugins..."
 if (( $+functions[antidote] )); then
   antidote update
 elif [[ -f "$ANTIDOTE_BIN" ]]; then
   source "$ANTIDOTE_BIN"
   antidote update
 else
-  echo "❌ Antidote non trovato."
+  echo "❌ Antidote not found."
   return 1
 fi
 
-echo "⚡ 2. Pulizia cache e ricompilazione bytecode (.zwc)..."
+echo "⚡ 2. Clearing caches and recompiling bytecode (.zwc)..."
 if (( $+functions[zsh-rebuild] )); then
   zsh-rebuild
 else

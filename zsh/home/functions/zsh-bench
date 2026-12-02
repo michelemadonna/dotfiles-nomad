@@ -1,7 +1,7 @@
 #autoload
 local runs=${1:-5}
 local i
-echo "⏱️  Benchmark avvio Zsh ($runs esecuzioni)..."
+echo "⏱️  Benchmarking Zsh startup ($runs runs)..."
 for i in {1..$runs}; do
   /usr/bin/time -p zsh -i -c exit 2>&1 | awk '/^real/ {printf "  Run %d: %.0f ms\n", '"$i"', $2 * 1000}'
 done

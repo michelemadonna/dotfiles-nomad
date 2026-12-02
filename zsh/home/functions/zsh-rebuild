@@ -4,8 +4,7 @@ local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}"
 local zdot="${ZDOTDIR:-$HOME/.config/zsh}"
 local zfunc_dir="${ZFUNCDIR:-$zdot/functions}"
 local file count=0
-echo "🧹 1. Pulizia cache (Zsh, Completions, Zephyr, Antidote, Oh My Posh)..."
-ls -l "$cache_dir"
+echo "🧹 1. Clearing caches (Zsh, completions, Zephyr, Antidote, Oh My Posh)..."
 rm -rf "$cache_dir/zsh" "$cache_dir/zephyr" "$cache_dir/oh-my-posh"
 #(( $+commands[oh-my-posh] )) && oh-my-posh cache clear >/dev/null 2>&1
 rm -f "$zdot"/.zcompdump*(.N) "$HOME"/.zcompdump*(.N)
@@ -14,16 +13,16 @@ rm -f "$zdot/../dotsh.custom.plugins"/*.zwc
 
 
 
-echo "🧹 2. Rimozione vecchi file compilati (.zwc)..."
+echo "🧹 2. Removing old compiled files (.zwc)..."
 rm -f "$HOME/.zshenv.zwc" "$zdot"/.{zshrc,zprofile,zlogin}.zwc
 rm -f "$zfunc_dir"/*.zwc
 rm -rf "${ANTIDOTE_HOME:-$cache_dir/antidote}"/**/*.zwc
 
-echo "⚡ 3. Compilazione bytecode (.zwc)..."
+echo "⚡ 3. Compiling Zsh bytecode (.zwc)..."
 for f in     "$HOME/.zshenv"(.N)     "$zdot"/.{zshrc,zprofile,zlogin}(.N)     "$zdot/.zsh_plugins.zsh"(.N)     "$zdot"/.zcompdump*(^*.zwc)(.N)    "$zdot/../helpers"/*.zsh(.N)  "$zdot/../dotsh.custom.plugins"/*.zsh(.N)  "$cache_dir"/zsh/*(^*.zwc)(.N)     "$cache_dir"/zephyr/*(^*.zwc)(.N); do
   zcompile -U "$f" && ((count++))
 done
 
-echo "✅ Compilati $count file principali in .zwc."
-echo "🔄 Riavvio la shell per rigenerare le cache fresche..."
+echo "✅ Compiled $count configuration files to .zwc."
+echo "🔄 Restarting the shell to rebuild the caches..."
 exec zsh -l
