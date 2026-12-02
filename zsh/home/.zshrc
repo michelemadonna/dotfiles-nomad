@@ -207,12 +207,26 @@ if [[ -o interactive ]]; then
   _zsh_bottom_prompt() {
     # Deferred plugins can replay precmd while ZLE is already editing.
     (( ${+zsh_defer_options} )) && return 0
-    [[ -t 1 && ${TERM-} != dumb ]] && (( LINES > 0 )) || return 0
-    echoti cup $((LINES - 1)) 0 2>/dev/null || return 0
+    [[ -t 1 && ${TERM-} != dumb ]] && (( LINES > 0 && COLUMNS > 0 )) || return 0
 
-    # Report the prompt on the same PTY after moving the cursor.
+    local lig_viewport=
     if [[ -z ${LIG_DISABLE-} && -n ${LIG_TTY-} && $LIG_TTY == "$TTY" &&
           ${LIG_PID-} == "$PPID" ]]; then
+      lig_viewport="$LINES:$COLUMNS"
+      if [[ ! -v LIG_NO_SCROLL && -n ${_dotsh_lig_prompt_viewport-} &&
+            $_dotsh_lig_prompt_viewport != "$lig_viewport" ]]; then
+        # Scroll the existing viewport into history before resetting Lig's
+        # screen model. ED2 only runs once the visible rows are blank.
+        builtin print -rn -- $'\e[r'
+        echoti cup $((LINES - 1)) 0 2>/dev/null || return 0
+        builtin print -rn -- "${(pl:$LINES::\n:):-}"$'\e[H\e[2J'
+      fi
+      typeset -g _dotsh_lig_prompt_viewport=$lig_viewport
+    fi
+
+    echoti cup $((LINES - 1)) 0 2>/dev/null || return 0
+    # Report the prompt on the same PTY after moving the cursor.
+    if [[ -n $lig_viewport ]]; then
       builtin print -rn -- $'\e]6973;C;'"${PWD//[$'\a\e']/}"$'\a'
     fi
     return 0
