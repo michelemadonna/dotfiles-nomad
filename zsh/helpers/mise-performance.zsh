@@ -1,5 +1,5 @@
 #!/usr/bin/env zsh
-# Mise startup and completion optimizations loaded by dotsh-mise.plugin.zsh.
+# Mise startup and completion optimizations loaded by mise.zsh.
 
 # Cache mise's static activation script. The sourced script still installs the
 # normal precmd/chpwd hook, so hook-env keeps running when the environment may

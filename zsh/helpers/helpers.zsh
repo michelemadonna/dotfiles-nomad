@@ -18,7 +18,7 @@ _zsh_gen_comp() {
 
 
 # ==============================================================================
-# 4. CACHING NATIVO SU MTIME (-nt) & OH MY POSH (STREAMING 10->100 + PRE-WARM)
+# 4. GENERATED SHELL HOOK CACHE (REFRESH WHEN THE EXECUTABLE IS NEWER)
 # ==============================================================================
 _zsh_cached_eval() {
   local name="$1"
@@ -170,3 +170,19 @@ _antidote_load() {
 #	typeset -g ZSH_AUTOSUGGEST_MANUAL_REBIND=1
 #	antidote load
 #}
+_dotsh_omp_initial_prompt() {
+  local os_icon='' path_icon='' session_icon='~'
+  [[ $OSTYPE != darwin* ]] || os_icon=''
+  if [[ $PWD == "$HOME" ]]; then
+    path_icon=''
+  elif [[ ! -w $PWD ]]; then
+    path_icon=''
+  fi
+  (( EUID != 0 )) || session_icon=''
+  [[ -z ${SSH_CONNECTION:-} && -z ${SSH_CLIENT:-} ]] || session_icon=" $session_icon"
+
+  # Match the bundled theme's OS, path and session segments without launching a process.
+  PS1="%k%F{#F3AE35}%K{#F3AE35}%F{#262B44}$os_icon "
+  PS1+="%K{#F07623}%F{#F3AE35}%F{#E0DEF4} $path_icon  %3~ "
+  PS1+="%K{#4B95E9}%F{#F07623}%F{#E0DEF4} $session_icon%k%F{#4B95E9}%f "
+}

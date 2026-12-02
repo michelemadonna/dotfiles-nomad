@@ -113,27 +113,13 @@ path=("./local/bin" "$HOME/.local/bin" $path)
 export PATH
 fpath=("$ZSH_CUSTOM_COMP_DIR" $fpath)
 
-# Oh My Posh: 10 ms timeout for the first render, 100 ms thereafter.
+# Render Oh My Posh updates while ZLE is idle.
 if [[ ${DOTSH_PROMPT:-} == ohmyposh ]] && (( $+commands[oh-my-posh] )); then
   export POSH_STREAMING=10
   if [[ -f $DOTSH_OH_MY_POSH_CONFIG ]]; then
-      if [[ -o interactive ]]; then
-        (
-          setopt local_options no_monitor no_notify
-          oh-my-posh print primary --config "$DOTSH_OH_MY_POSH_CONFIG" >/dev/null 2>&1 &!
-        )
-      fi
-
-      _zsh_cached_eval oh-my-posh "oh-my-posh init zsh --config '$DOTSH_OH_MY_POSH_CONFIG'" oh-my-posh-streaming-10
-      if [[ -o interactive && ${_omp_enable_streaming:-0} == 1 ]]; then
-        # Oh My Posh registers its precmd hook during initialization. This hook runs afterward.
-        autoload -Uz add-zsh-hook
-        _dotsh_omp_use_steady_timeout() {
-          export POSH_STREAMING=100
-          add-zsh-hook -d precmd _dotsh_omp_use_steady_timeout
-        }
-        add-zsh-hook precmd _dotsh_omp_use_steady_timeout
-      fi
+      builtin source "$DOTFILES_DIR/zsh/helpers/oh-my-posh.zsh"
+      _dotsh_omp_load
+      _dotsh_omp_enable_async
       () {
         local render=${functions[_omp_render_tooltip]-}
         local restore=${functions[_omp_restore_rprompt]-}
@@ -150,7 +136,11 @@ if [[ ${DOTSH_PROMPT:-} == ohmyposh ]] && (( $+commands[oh-my-posh] )); then
             RPROMPT=$tooltip
           elif [[ -n $_omp_tooltip_command ]]; then
             _omp_tooltip_command=
-            RPROMPT=$(_omp_get_prompt right)
+            if (( ${+_dotsh_omp_saved_right} )); then
+              RPROMPT=$_dotsh_omp_saved_right
+            else
+              RPROMPT=$(_omp_get_prompt right)
+            fi
           else
             return 0
           fi
@@ -162,14 +152,14 @@ if [[ ${DOTSH_PROMPT:-} == ohmyposh ]] && (( $+commands[oh-my-posh] )); then
       }
   fi
 else
-    PROMPT='%F{cyan}%n@%m%f %F{blue}%~%f %# '
+    _dotsh_omp_initial_prompt
 fi
 
 # Mise: Activation, completions, and asdf compatibility after the first prompt.
 if [[ ${DOTSH_USE_MISE:-true} == true ]] && (( $+commands[mise] )); then
   _zsh_load_mise() {
     (( ${_zsh_mise_loaded:-0} )) && return 0
-    builtin source "$DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-mise.plugin.zsh" || return
+    builtin source "$DOTFILES_DIR/zsh/helpers/mise.zsh" || return
     typeset -gi _zsh_mise_loaded=1
     if (( _DOTSH_MISE_CONTEXT_ACTIVE )); then
       _dotsh_mise_precmd_hook
@@ -214,6 +204,8 @@ if [[ -o interactive ]]; then
   autoload -Uz add-zsh-hook
 
   _zsh_bottom_prompt() {
+    # Deferred plugins can replay precmd while ZLE is already editing.
+    (( ${+zsh_defer_options} )) && return 0
     [[ -t 1 && ${TERM-} != dumb ]] && (( LINES > 0 )) || return 0
     echoti cup $((LINES - 1)) 0 2>/dev/null || return 0
 

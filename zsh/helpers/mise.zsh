@@ -1,5 +1,5 @@
 #!/usr/bin/env zsh
-# mise plugin for zsh
+# Mise integration for Zsh
 # this plugin integrates mise (https://github.com/mise/mise) into zsh shell
 
 [[ ${DOTSH_USE_MISE:-true} == true ]] || return
@@ -25,7 +25,7 @@ fi
 
 unset mise_asdf_compat_dir mise_legacy_asdf_dir
 
-builtin source "${${(%):-%x}:A:h}/dotsh-mise-performance.plugin.zsh" || return
+builtin source "${${(%):-%x}:A:h}/mise-performance.zsh" || return
 
 asdf() {
   command mise --quiet "$@"
