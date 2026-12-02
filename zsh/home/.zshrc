@@ -3,10 +3,11 @@ if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
 fi
 builtin source "$DOTFILES_DIR/zsh/helpers/helpers.zsh" || return
 
+
 # Pass the option to Lig before it starts the shell in its PTY.
-if [[ -o interactive && -z ${LIG_DISABLE-} ]]; then
-  export LIG_NO_SCROLL=1
-fi
+#if [[ -o interactive && -z ${LIG_DISABLE-} ]]; then
+#  export LIG_NO_SCROLL=1
+#fi
 
 # >>> lig pre >>>
 if [[ -z ${LIG_DISABLE-} ]]; then
