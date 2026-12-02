@@ -40,7 +40,7 @@ _zsh_cached_eval() {
 
 
 # ==============================================================================
-# 7. AUTO-COMPILAZIONE BYTECODE (.zwc) IN BACKGROUND
+# 7. AUTOMATIC BACKGROUND BYTECODE COMPILATION (.zwc)
 # ==============================================================================
 _zsh_auto_compile() {
   setopt local_options extended_glob null_glob
@@ -123,7 +123,7 @@ _dotsh_show_fastfetch() {
 }
 
   # ==============================================================================
-# 3. ANTIDOTE (Caricamento Statico Zero-Runtime + Bootstrap Automatico)
+# 3. ANTIDOTE (Static Bundle Loading and Automatic Bootstrap)
 # ==============================================================================
 _antidote_load() {
 
