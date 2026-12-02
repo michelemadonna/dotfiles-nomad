@@ -42,3 +42,4 @@ fresh/types/plugins.d.ts
 zsh/home/.antidote
 zsh/home/.zshenv
 
+zsh/home/.zsh_plugins.zsh
