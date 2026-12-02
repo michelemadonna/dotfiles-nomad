@@ -1,209 +1,314 @@
-# Interactive Zsh startup. Load the helpers and query SSH first, then prepare
-# the cache, search paths, and plugin styles before loading the Antidote bundle.
-# Zephyr initializes completions before the first prompt. The editor finishes
-# its setup when ZLE starts, before it processes the first key.
+# Passa l'opzione a Lig prima che avvii la shell nel suo PTY.
+if [[ -o interactive && -z ${LIG_DISABLE-} ]]; then
+  export LIG_NO_SCROLL=1
+fi
 
-# Remove write permission for other users on files created by interactive
-# shells. Load zprof early when its marker file exists to measure startup.
-[[ ! -o interactive ]] || umask o-w
+# >>> lig pre >>>
+eval "$("/Users/michele/.local/bin/lig" init zsh pre)"
+# <<< lig pre <<<
 
-builtin source "$DOTFILES_DIR/zsh/helpers/zsh-fast-startup.zsh"
-
-# Give a new Lig session a known viewport before drawing the startup output.
-# Lig can't restore rows that were already visible before it took over the PTY.
-if [[ -o interactive && ! -v ZSH_EXECUTION_STRING && -t 1 &&
+# Lig può ripristinare tutte le righe dopo una pulizia dell'area visibile.
+if [[ -o interactive && -t 1 && ${TERM-} != dumb &&
       -z ${LIG_DISABLE-} && -n ${LIG_TTY-} && $LIG_TTY == "$TTY" &&
-      ${LIG_PID-} == "$PPID" ]]; then
+      ${LIG_PID-} == "$PPID" ]] &&
+   (( ! ${+_dotsh_lig_viewport_initialized} && ! ${+_lig_loaded} )); then
   builtin print -rn -- $'\e[2J\e[H'
+  typeset -g _dotsh_lig_viewport_initialized=1
 fi
 
-if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
-  zmodload zsh/zprof
-fi
-# Shared cache root for Mise, completions and other Zsh plugins.
-typeset -g ZSH_CACHE_DIR="${ZSH_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/zsh}"
-typeset -g ZSH_COMP_CACHE_DIR="${ZSH_CACHE_DIR}/completions"
-[[ ! -d "$ZSH_CACHE_DIR" ]] && mkdir -p "$ZSH_CACHE_DIR"
-[[ ! -d "$ZSH_COMP_CACHE_DIR" ]] && mkdir -p "$ZSH_COMP_CACHE_DIR"
-
-# Cache results produced by completion functions under the shared cache root.
-zstyle ':completion:*' use-cache yes
-zstyle ':completion:*' cache-path "$ZSH_CACHE_DIR/zcompcache"
-# Reuse Zephyr's completion dump and audit it only when the cache expires or
-# the completion search path changes.
-zstyle ':zephyr:plugin:completion' use-cache yes
-zstyle ':zephyr:plugin:color' use-cache yes
-
-# Start Oh My Posh in parallel with shell initialization.
-if [[ ${DOTSH_PROMPT:-} == ohmyposh ]] &&
-   (( $+commands[oh-my-posh] )); then
-
-    local omp_plugin="$DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-oh-my-posh.plugin.zsh"
-
-    if [[ -r $omp_plugin && -f $DOTSH_OH_MY_POSH_CONFIG ]]; then
-        builtin source "$omp_plugin"
-        _dotsh_startup_omp_open
-    fi
+# ==============================================================================
+# 0. RILEVAMENTO RAPIDO PIATTAFORMA & PERCORSI (Zero Subshell)
+# ==============================================================================
+if [[ -d "/opt/homebrew" ]]; then
+  HOMEBREW_PREFIX="/opt/homebrew"
+elif [[ -d "/home/linuxbrew/.linuxbrew" ]]; then
+  HOMEBREW_PREFIX="/home/linuxbrew/.linuxbrew"
+elif [[ -d "$HOME/.linuxbrew" ]]; then
+  HOMEBREW_PREFIX="$HOME/.linuxbrew"
+elif [[ -d "/usr/local" ]]; then
+  HOMEBREW_PREFIX="/usr/local"
 fi
 
-# Configure SSH behavior before the asynchronous startup query and before the
-# Oh My Zsh ssh-agent plugin is sourced from the Antidote bundle.
-zstyle :omz:plugins:ssh-agent honor-existing yes
-if [[ ${DOTSH_SSH_LOAD_KEY:-false} == true ]]; then
-  local key header
-  local -a identities
-  for key in ~/.ssh/*(N.); do
-    IFS= read -r header < "$key" || continue
-    [[ $header == '-----BEGIN '*PRIVATE\ KEY----- ]] &&
-      identities+=("$key")
-  done
-  zstyle ':omz:plugins:ssh-agent' identities "${identities[@]}"
-  zstyle :omz:plugins:ssh-agent lazy no
-else
-  zstyle :omz:plugins:ssh-agent lazy yes
-fi
-zstyle :omz:plugins:ssh-agent quiet yes
-if [[ ${DOTSH_SSH_SHOW_KEY:-false} == true ]]; then
-  zstyle ':dotsh:ssh-local' show-ids yes
-else
-  zstyle ':dotsh:ssh-local' show-ids no
-fi
-[[ ${DOTSH_SSH_ASKPASS_REQUIRE:-false} != true ]] || export SSH_ASKPASS_REQUIRE=force
-
-# Start the inherited SSH agent query early so the startup summary can reuse it.
-_dotsh_startup_ssh_open
-
-_dotsh_init_startup_cache
-builtin source "$DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-misc.plugin.zsh"
-
-
-# Add package manager completion directories before Antidote loads, when
-# compinit has yet to build its completion table. Keep the first occurrence of
-# each path so a duplicate entry cannot change the search order.
-typeset -gU fpath FPATH
-
-local -a _fn_candidates=()
-
-if [[ $OSTYPE == darwin* ]]; then
-  # Keep Homebrew's and Macports's completions available in every installation mode.
-  _fn_candidates+=(
-    /opt/local/share/zsh/site-functions
-    /opt/homebrew/share/zsh/site-functions
-    /usr/local/share/zsh/site-functions
-  )
-elif [[ $OSTYPE == linux* ]]; then
-  _fn_candidates+=(
-    /home/linuxbrew/.linuxbrew/share/zsh/site-functions
-    /usr/local/share/zsh/site-functions
-    /usr/share/zsh/site-functions
-    /usr/share/zsh/vendor-completions
-  )
+# MacPorts fpath (solo macOS)
+if [[ "$OSTYPE" == "darwin"* ]] && [[ -d "/opt/local/share/zsh/site-functions" ]]; then
+  fpath=(/opt/local/share/zsh/site-functions $fpath)
 fi
 
-local -a _fn_dirs=()
-for _fn_dir in "${_fn_candidates[@]}"; do
-  [[ -d $_fn_dir && ! -L $_fn_dir ]] && _fn_dirs+=("$_fn_dir")
-done
-fpath=("${_fn_dirs[@]}" "${fpath[@]}")
-unset _fn_candidates _fn_dirs _fn_dir
+# ==============================================================================
+# 1. COMPLETAMENTI CUSTOM GENERATI DA BINARI (Auto-rigenerazione su mtime -nt)
+# ==============================================================================
+ZSH_CUSTOM_COMP_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/completions"
+[[ -d "$ZSH_CUSTOM_COMP_DIR" ]] || mkdir -p "$ZSH_CUSTOM_COMP_DIR"
+fpath=("$ZSH_CUSTOM_COMP_DIR" $fpath)
 
-path=("$HOME/.local/bin" $path)
+_zsh_gen_comp() {
+  local cmd="$1"
+  local gen_cmd="$2"
+  local bin_path="${commands[$cmd]}"
+  local out_file="$ZSH_CUSTOM_COMP_DIR/_$cmd"
 
-# Completion styles
-# Matching
-#zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'm:{a-zA-Z}={A-Za-z} r:|[-_.]=* r:|=*' DA VERIFICARE
-# Menu
-zstyle ':completion:*' show-ambiguity '1;38;5;214'
-# Groups
-zstyle ':completion:*' group-order directories files
-zstyle ':completion:*' list-grouped false
-# Colors
-zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
-# Files and directories
-zstyle ':completion:*' list-dirs-first true
-# Editors and file viewers
-zstyle ":completion:*:*:(bat|micro|nano|vim|${EDITOR:t}):*" file-sort modification
-# Options
-zstyle ':completion:*:options' list-colors '=--*=38;5;81' '=-*=38;5;114'
+  [[ -z "$bin_path" ]] && return
 
-# Prefer an installed copy of Antidote and fall back to a checkout in ZDOTDIR.
-# Antidote generates a static bundle from the manifest and reuses it on startup.
-for _antidote_dir in \
-  /opt/homebrew/opt/antidote/share/antidote \
-  /usr/local/opt/antidote/share/antidote \
-  /opt/local/share/antidote \
-  "${ZDOTDIR:-$HOME}/.antidote"; do
-  if [[ -d "$_antidote_dir" ]]; then
-    ANTIDOTE_HOME="$_antidote_dir"
-    break
-  fi
-done
-unset _antidote_dir
-
-: "${ANTIDOTE_HOME:=${ZDOTDIR:-$HOME}/.antidote}"
-[[ -d "$ANTIDOTE_HOME" ]] || git clone --depth=1 https://github.com/mattmc3/antidote.git "$ANTIDOTE_HOME" 2>/dev/null
-source "${ANTIDOTE_HOME}/antidote.zsh"
-# Use a new static bundle so existing generated files cannot retain the old
-# defer options. None of the deferred plugins need to rerun precmd on load.
-zstyle ':antidote:bundle:*' defer-options '-m'
-zstyle ':antidote:static' file "$ZSH_CACHE_DIR/antidote-bundle-no-precmd.zsh"
-typeset -g ZSH_AUTOSUGGEST_MANUAL_REBIND=1
-antidote load
-
-_dotsh_use_warm_compdump
-_dotsh_compile_bundle_plugins
-
-#fpath=("$ZSH_COMP_CACHE_DIR" $fpath)
-
-# Initialize colors here when the first ZLE hook cannot do it.
-if [[ ! -o zle || ! -t 0 || -v ZSH_EXECUTION_STRING ]]; then
-  _dotsh_init_colors
-fi
-
-# Initialize the selected prompt.
-if [[ ${DOTSH_PROMPT:-} == ohmyposh ]] &&
-   (( $+commands[oh-my-posh] )); then
-
-    if [[ -f $DOTSH_OH_MY_POSH_CONFIG ]]; then
-        if (( $+functions[dotsh-init-oh-my-posh] )); then
-            dotsh-init-oh-my-posh
-        else
-            eval "$(command oh-my-posh init zsh \
-                --config "$DOTSH_OH_MY_POSH_CONFIG")"
-        fi
+  if [[ ! -s "$out_file" || "$bin_path" -nt "$out_file" ]]; then
+    eval "$gen_cmd" >| "$out_file" 2>/dev/null
+    if [[ -s "$out_file" ]]; then
+      zcompile -U "$out_file" 2>/dev/null
     else
-        eval "$(command oh-my-posh init zsh)"
+      rm -f "$out_file"
     fi
+  fi
+}
+
+_zsh_gen_comp docker  "docker completion zsh"
+_zsh_gen_comp kubectl "kubectl completion zsh"
+#_zsh_gen_comp helm    "helm completion zsh"
+#_zsh_gen_comp gh      "gh completion -s zsh"
+#_zsh_gen_comp uv      "uv generate-shell-completion zsh"
+#_zsh_gen_comp rustup  "rustup completions zsh"
+
+# ==============================================================================
+# 2. CONFIGURAZIONE MODULI ZEPHYR & OH-MY-ZSH SSH-AGENT
+# ==============================================================================
+zstyle ':zephyr:plugin:completion' use-cache 'yes'
+zstyle ':zephyr:plugin:editor' key-bindings 'emacs'
+
+# Configurazione plugin ssh-agent (Oh My Zsh)
+# lazy yes: chiede passphrase solo on-demand per chiavi NON nel Portachiavi
+zstyle :omz:plugins:ssh-agent lazy no
+# Avvia l'agente SSH (veloce ~2ms, non chiede passphrase se non specifichi identities)
+zstyle :omz:plugins:ssh-agent agent-forwarding yes
+zstyle :omz:plugins:ssh-agent quiet yes
+zstyle :omz:plugins:ssh-agent honor-existing yes
+[[ "$OSTYPE" == "darwin"* ]] && zstyle :omz:plugins:ssh-agent helper macos
+
+
+# ==============================================================================
+# 3. ANTIDOTE (Caricamento Statico Zero-Runtime + Bootstrap Automatico)
+# ==============================================================================
+if [[ -n "$HOMEBREW_PREFIX" && -f "$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh" ]]; then
+  ANTIDOTE_BIN="$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh"
 else
-    PROMPT='%F{cyan}%n@%m%f %F{blue}%~%f %# '
+  ANTIDOTE_BIN="${ADOTDIR:-$HOME/.antidote}/antidote.zsh"
+  if [[ ! -f "$ANTIDOTE_BIN" ]]; then
+    mkdir -p "${ANTIDOTE_BIN:h}"
+    git clone --depth=1 https://github.com/mattmc3/antidote.git "${ANTIDOTE_BIN:h}" 2>/dev/null
+  fi
 fi
 
-autoload -Uz add-zle-hook-widget
-add-zle-hook-widget line-init _dotsh_init_first_zle_line
-
-# Autosuggestions otherwise waits for the next real precmd to bind widgets.
-# Its dependencies and Lig's widget hooks have run when this task executes.
-if (( $+functions[zsh-defer] )); then
-  zsh-defer -m -p -c '(( ! $+functions[_zsh_autosuggest_start] )) || _zsh_autosuggest_start'
+zsh_plugins="${ZDOTDIR:-$HOME}/.zsh_plugins"
+if [[ ! -f "${zsh_plugins}.zsh" || "${zsh_plugins}.txt" -nt "${zsh_plugins}.zsh" ]]; then
+  if [[ -f "$ANTIDOTE_BIN" ]]; then
+    source "$ANTIDOTE_BIN"
+    antidote bundle <"${zsh_plugins}.txt" >|"${zsh_plugins}.zsh"
+    zcompile -U "${zsh_plugins}.zsh" 2>/dev/null
+  fi
 fi
-(( $+commands[python3] )) && alias python='command python3'
+[[ -f "${zsh_plugins}.zsh" ]] && source "${zsh_plugins}.zsh"
 
-# Bracketed paste on: multi-line pastes do NOT auto-run
-set zle_bracketed_paste
-ZSH_AUTOSUGGEST_CLEAR_WIDGETS+=(bracketed-paste)
+# Fissa nuovamente i percorsi prioritari in testa dopo i moduli Zephyr
+typeset -U path PATH
+path=("./local/bin" "$HOME/.local/bin" $path)
+[[ "$OSTYPE" == "darwin"* && -d "/opt/local/bin" ]] && path=($path "/opt/local/bin" "/opt/local/sbin")
+export PATH
 
-# Disable spelling correction for command names and arguments.
-unsetopt CORRECT CORRECT_ALL
+# ==============================================================================
+# 4. CACHING NATIVO SU MTIME (-nt) & OH MY POSH (STREAMING 0->100 + PRE-WARM)
+# ==============================================================================
+_zsh_cached_eval() {
+  local name="$1"
+  local bin_path="${commands[$name]}"
+  local cmd="$2"
+  local cache_file="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/eval-${name}.zsh"
 
-# GPG / PINENTRY
-[[ -t 0 && -n $TTY ]] && export GPG_TTY=$TTY
+  [[ -z "$bin_path" ]] && return
 
-## Long running processes should return time after they complete. Specified
-## in seconds.
-REPORTTIME=${REPORTTIME:-2}
-TIMEFMT="%U user %S system %P cpu %*Es total"
-if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
-  zprof
+  if [[ ! -s "$cache_file" || "$bin_path" -nt "$cache_file" ]]; then
+    mkdir -p "${cache_file:h}"
+    eval "$cmd" >| "$cache_file" 2>/dev/null
+    [[ -s "$cache_file" ]] && zcompile -U "$cache_file" 2>/dev/null
+  fi
+
+  [[ -s "$cache_file" ]] && source "$cache_file"
+}
+
+(( $+commands[docker-machine] )) && _zsh_cached_eval docker-machine "docker-machine env"
+
+# Oh My Posh: Streaming 0 al 1° prompt -> 100 dopo il 1° prompt + Pre-warm parallelo
+if [[ ${DOTSH_PROMPT:-} == ohmyposh ]] && (( $+commands[oh-my-posh] )); then
+  export POSH_STREAMING=0
+  
+  if [[ -f $DOTSH_OH_MY_POSH_CONFIG ]]; then
+      if [[ -o interactive ]]; then
+        (
+          setopt local_options no_monitor no_notify
+          oh-my-posh print primary --config "$DOTSH_OH_MY_POSH_CONFIG" >/dev/null 2>&1 &!
+        )
+      fi
+      _zsh_cached_eval oh-my-posh "oh-my-posh init zsh --config '$DOTSH_OH_MY_POSH_CONFIG'"
+  fi
 fi
 
-_dotsh_register_first_prompt
+# Mise: caricato in background tramite zsh-defer (0ms al 1° prompt, 100% compatibile)
+if (( $+commands[mise] )); then
+  _zsh_load_mise() {
+    _zsh_cached_eval mise "mise activate zsh"
+    (( $+functions[_mise_hook] )) && _mise_hook
+  }
+  (( $+functions[zsh-defer] )) && zsh-defer -t 0.01 _zsh_load_mise || _zsh_load_mise
+fi
+
+# ==============================================================================
+# 5. OTTIMIZZAZIONE & KEYBINDINGS PLUGIN
+# ==============================================================================
+ZSH_AUTOSUGGEST_USE_ASYNC=1
+ZSH_AUTOSUGGEST_MANUAL_REBIND=1
+ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+
+_zsh_bind_deferred_keys() {
+  bindkey '^[[A' history-substring-search-up
+  bindkey '^[[B' history-substring-search-down
+  [[ -n "$terminfo[kcuu1]" ]] && bindkey "$terminfo[kcuu1]" history-substring-search-up
+  [[ -n "$terminfo[kcud1]" ]] && bindkey "$terminfo[kcud1]" history-substring-search-down
+}
+(( $+functions[zsh-defer] )) && zsh-defer -t 0.02 _zsh_bind_deferred_keys || _zsh_bind_deferred_keys
+
+# ==============================================================================
+# 5. LAYOUT TERMINALE: PROMPT IN BASSO + CHIAVI SSH SUBITO SOPRA (100% BUILTIN)
+# ==============================================================================
+if [[ -o interactive ]]; then
+  zmodload -F zsh/terminfo +b:echoti 2>/dev/null
+  autoload -Uz add-zsh-hook
+
+  _zsh_bottom_prompt() {
+    [[ -t 1 && ${TERM-} != dumb ]] && (( LINES > 0 )) || return 0
+    echoti cup $((LINES - 1)) 0 2>/dev/null || return 0
+
+    # Registra il prompt sullo stesso PTY dopo lo spostamento del cursore.
+    if [[ -z ${LIG_DISABLE-} && -n ${LIG_TTY-} && $LIG_TTY == "$TTY" &&
+          ${LIG_PID-} == "$PPID" ]]; then
+      builtin print -rn -- $'\e]6973;C;'"${PWD//[$'\a\e']/}"$'\a'
+    fi
+    return 0
+  }
+
+  _zsh_startup_ssh_banner() {
+    # Si auto-rimuove subito dopo la prima esecuzione
+    add-zsh-hook -d precmd _zsh_startup_ssh_banner
+
+    local -a output_lines
+    output_lines+=("🔑 Chiavi SSH attive:")
+
+    if (( $+commands[ssh-add] )); then
+      # Assicura che ssh-agent sia attivo anche se caricato in defer
+      if [[ -z "$SSH_AUTH_SOCK" ]] && (( $+functions[_start_agent] )); then
+        _start_agent
+      fi
+
+      typeset -A _ssh_pub_comments
+      local _pub _fp _loaded_keys _line _label _cfg _id _content _priv
+      local -a _parts _pub_files _priv_files
+
+      # 1. Raccoglie tutti i .pub standard in ~/.ssh (e sottocartelle di 1 livello)
+      _pub_files=("$HOME"/.ssh/*.pub(N) "$HOME"/.ssh/*/*.pub(N))
+
+      # 2. Estrae eventuali IdentityFile dichiarati in ~/.ssh/config (e config.d/*)
+      local _identity_line='^[[:blank:]]*([^[:blank:]=]+)([[:blank:]]*=[[:blank:]]*|[[:blank:]]+)(.*)$'
+      local MATCH MBEGIN MEND
+      local -a match mbegin mend
+      for _cfg in "$HOME"/.ssh/config(N) "$HOME"/.ssh/config.d/*(N); do
+        [[ -f "$_cfg" && -r "$_cfg" ]] || continue
+        while IFS= read -r _line || [[ -n "$_line" ]]; do
+          [[ $_line =~ $_identity_line && ${(L)match[1]} == identityfile ]] || continue
+          _parts=("${(@Z:C:)match[3]}")
+          _id=${(Q)_parts[1]}
+          [[ -n "$_id" && "$_id" != none ]] || continue
+          [[ "$_id" != '~/'* ]] || _id="$HOME/${_id#\~/}"
+          [[ -f "$_id.pub" ]] && _pub_files+=("$_id.pub")
+        done < "$_cfg"
+      done
+      typeset -U _pub_files
+
+      # Ricava le chiavi private corrispondenti ai .pub trovati (incluse quelle in config)
+      for _pub in "${_pub_files[@]}"; do
+        _priv="${_pub%.pub}"
+        [[ -f "$_priv" ]] && _priv_files+=("$_priv")
+      done
+      typeset -U _priv_files
+
+      # 3. Carica le chiavi nell'agente senza MAI chiedere password interattive
+      if [[ "$OSTYPE" == "darwin"* ]]; then
+        # Su macOS carica SOLO le chiavi già salvate nel Portachiavi (zero prompt password)
+        ssh-add --apple-load-keychain &>/dev/null
+      else
+        # Su Linux raccoglie le chiavi private e le carica staccando il terminale (setsid)
+        for _pub in "${_pub_files[@]}"; do
+          _priv="${_pub%.pub}"
+          [[ -f "$_priv" ]] && _priv_files+=("$_priv")
+        done
+        typeset -U _priv_files
+
+        if (( ${#_priv_files} > 0 )); then
+          SSH_ASKPASS_REQUIRE=never setsid ssh-add "${_priv_files[@]}" </dev/null &>/dev/null
+        fi
+      fi
+
+      # 4. Mappa fingerprint -> commento reale per ogni file .pub trovato
+      for _pub in "${_pub_files[@]}"; do
+        _parts=(${="$(ssh-keygen -lf "$_pub" 2>/dev/null)"})
+        _fp="${_parts[2]}"
+        _content="$(<"$_pub")"
+        _parts=(${=_content})
+        if [[ -n "$_fp" && ${#_parts} -ge 3 ]]; then
+          _ssh_pub_comments[$_fp]="${(j: :)_parts[3,-1]}"
+        fi
+      done
+
+      # 5. Legge le chiavi effettivamente attive nell'agente e formatta l'output
+      _loaded_keys="$(ssh-add -l 2>/dev/null)"
+      if [[ $? -eq 0 && -n "$_loaded_keys" ]]; then
+        for _line in ${(f)_loaded_keys}; do
+          _parts=(${=_line})
+          _fp="${_parts[2]}"
+          _label="${_ssh_pub_comments[$_fp]:-${(j: :)_parts[3,-2]}}"
+          output_lines+=("  • ${_fp} ${_parts[-1]} — %F{cyan}%B${_label}%b%f")
+        done
+      else
+        output_lines+=("  %F{242}(nessuna chiave attiva)%f")
+      fi
+    else
+      output_lines+=("  %F{red}(ssh-add non trovato)%f")
+    fi
+
+    # Posiziona in basso, stampa le righe + 1 riga vuota; subito dopo Oh My Posh disegna il prompt
+    echoti cup $((LINES - 1)) 0 2>/dev/null
+    print -P -l -- "${output_lines[@]}" ""
+  }
+
+  # Esegue PRIMA il banner (una sola volta), poi ancora il prompt in basso
+  add-zsh-hook precmd _zsh_startup_ssh_banner
+  add-zsh-hook precmd _zsh_bottom_prompt
+fi
+
+fastfetch --pipe false
+
+
+# ==============================================================================
+# 7. AUTO-COMPILAZIONE BYTECODE (.zwc) IN BACKGROUND
+# ==============================================================================
+_zsh_auto_compile() {
+  setopt local_options extended_glob null_glob
+  local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}"
+  local zdot="${ZDOTDIR:-$HOME}"
+  local f
+
+  for f in     "$HOME/.zshenv"(.N)     "$zdot"/.{zshrc,zprofile,zlogin}(.N)     "$zdot/.zsh_plugins.zsh"(.N)     "$zdot"/.zcompdump*(^*.zwc)(.N)     "$cache_dir"/zsh/*(^*.zwc)(.N)     "$cache_dir"/zephyr/*(^*.zwc)(.N); do
+    if [[ ! -f "${f}.zwc" || "$f" -nt "${f}.zwc" ]]; then
+      zcompile -U "$f" 2>/dev/null
+    fi
+  done
+}
+(( $+functions[zsh-defer] )) && zsh-defer _zsh_auto_compile || _zsh_auto_compile
+# >>> lig post >>>
+eval "$("/Users/michele/.local/bin/lig" init zsh post)"
+# <<< lig post <<<

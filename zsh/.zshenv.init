@@ -2,11 +2,9 @@
 if [ -n "${ZSH_VERSION-}" ]; then
   # Must run before /etc/zprofile, before .zshrc can be loaded.
   setopt no_global_rcs
-  
-  export DOTFILES_DIR=${DOTFILES_DIR:-$HOME/.dotfiles}
-  export XDG_CACHE_HOME=${XDG_CACHE_HOME:="$HOME/.cache"}
-  export XDG_CONFIG_HOME=${XDG_CONFIG_HOME:="$HOME/.config"}
-  export XDG_DATA_HOME=${XDG_DATA_HOME:="$HOME/.local/share"} 
+  export KEYTIMEOUT=1
+
+  export DOTFILES_DIR=${DOTFILES_DIR:-$HOME/.dotfiles}                                            
   export ZDOTDIR="$DOTFILES_DIR/zsh/home"
   export HISTFILE="$HOME/.local/state/zsh/history"
   export HISTORY_IGNORE="(cd ..|l[s]#( *)#|pwd *|exit *|date *|* --help)"
@@ -29,30 +27,44 @@ if [ -n "${ZSH_VERSION-}" ]; then
   # MacPorts is primary, keep Homebrew isolated for the pkgmng coexistence
   # layer.
   # --- PATH UNIVERSALE (macOS Intel/Apple Silicon, MacPorts/Homebrew, Linux) ---
-if [[ $OSTYPE == darwin* ]]; then
-  if [[ $CPUTYPE == x86_64 ]]; then
-    if [[ $DOTSH_INTEL_PACKAGE_MANAGER == homebrew ]]; then
-      path=(
-        /usr/local/bin /usr/local/sbin
-        ${path:#/opt/local/bin}
-        ${path:#/opt/local/sbin}
-      )
-    else
-      path=(
-        /opt/local/bin /opt/local/sbin
-        ${path:#/usr/local/bin}
-        ${path:#/usr/local/sbin}
-      )
-    fi
-  else
-    path=(/opt/homebrew/bin /opt/homebrew/sbin /usr/local/bin /usr/local/sbin $path)
-  fi
-elif [[ $OSTYPE == linux* ]]; then
-  [[ -d /home/linuxbrew/.linuxbrew/bin ]] && path=(/home/linuxbrew/.linuxbrew/bin $path)
-fi
 
-path=("$HOME/.local/bin" $path)
-typeset -gU path PATH
+  typeset -U path PATH
+
+  if [[ $OSTYPE == darwin* ]]; then
+    if [[ $CPUTYPE == x86_64 ]]; then
+      if [[ $DOTSH_INTEL_PACKAGE_MANAGER == homebrew ]]; then
+        path=(
+          /usr/local/bin /usr/local/sbin
+          ${path:#/opt/local/bin}
+          ${path:#/opt/local/sbin}
+        )
+      else
+        path=(
+          /opt/local/bin /opt/local/sbin
+          ${path:#/usr/local/bin}
+          ${path:#/usr/local/sbin}
+        )
+      fi
+    else
+      path=(/opt/homebrew/bin /opt/homebrew/sbin /usr/local/bin /usr/local/sbin $path)
+    fi
+  elif [[ $OSTYPE == linux* ]]; then
+    [[ -d /home/linuxbrew/.linuxbrew/bin ]] && path=(/home/linuxbrew/.linuxbrew/bin $path)
+  fi
+
+
+  path=(
+    "./local/bin"
+    "$HOME/.local/bin"
+    $path
+    "$HOME/.local/share/mise/shims"
+    "/usr/local/bin"
+    "/usr/bin"
+    "/bin"
+    "/usr/sbin"
+    "/sbin"
+  )
+  export PATH
 
   case ${EDITOR:-} in
     vim|nano|fresh|micro) ;;
