@@ -48,7 +48,6 @@ fi
 ZSH_CACHE_DIR=${ZSH_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/zsh}
 ZSH_CUSTOM_COMP_DIR="$ZSH_CACHE_DIR/completions"
 [[ -d "$ZSH_CUSTOM_COMP_DIR" ]] || mkdir -p "$ZSH_CUSTOM_COMP_DIR"
-fpath=("$ZSH_CUSTOM_COMP_DIR" $fpath)
 
 
 
@@ -72,7 +71,6 @@ zstyle ':completion:*' cache-path "$ZSH_CACHE_DIR/zcompcache"
 zstyle ':zephyr:plugin:completion' use-cache yes
 zstyle ':zephyr:plugin:color' use-cache yes
 zstyle ':zephyr:plugin:homebrew' use-cache yes
-zstyle ':zephyr:plugin:editor' key-bindings 'emacs'
 
 # Oh My Zsh ssh-agent plugin configuration
 if [[ $DOTSH_SSH_ASKPASS_REQUIRE == true ]]; then
@@ -110,7 +108,6 @@ _dotsh_use_ssh_agent() { [[ ${DOTSH_SSH_DISABLE:-0} != 1 ]]; }
 _antidote_load
 
 # Restore priority paths after loading the Zephyr modules.
-typeset -U path PATH
 path=("./local/bin" "$HOME/.local/bin" $path)
 [[ "$OSTYPE" == "darwin"* && -d "/opt/local/bin" ]] && path=($path "/opt/local/bin" "/opt/local/sbin")
 export PATH
