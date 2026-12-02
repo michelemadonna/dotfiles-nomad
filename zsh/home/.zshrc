@@ -189,7 +189,7 @@ fi
 # 5. OTTIMIZZAZIONE & KEYBINDINGS PLUGIN
 # ==============================================================================
 ZSH_AUTOSUGGEST_USE_ASYNC=1
-#ZSH_AUTOSUGGEST_MANUAL_REBIND=1
+ZSH_AUTOSUGGEST_MANUAL_REBIND=1
 ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
 ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 # 1. Evita il bug di ZLE che cancella LPROMPT/RPROMPT quando premi Backspace con ghost text attivo
