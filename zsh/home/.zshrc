@@ -75,12 +75,9 @@ if [[ $DOTSH_SSH_ASKPASS_REQUIRE == true ]]; then
   export SSH_ASKPASS_REQUIRE=force
 fi
 
-# lazy yes: chiede passphrase solo on-demand per chiavi NON nel Portachiavi
-if [[ $DOTSH_SSH_LOAD_KEY == true ]]; then
-  zstyle :omz:plugins:ssh-agent lazy no
-else  
-  zstyle :omz:plugins:ssh-agent lazy yes
-fi
+# Il plugin gestisce l’agente. Il banner gestisce il caricamento delle chiavi.
+zstyle :omz:plugins:ssh-agent lazy yes
+
 # Avvia l'agente SSH (veloce ~2ms, non chiede passphrase se non specifichi identities)
 zstyle :omz:plugins:ssh-agent agent-forwarding yes
 zstyle :omz:plugins:ssh-agent quiet yes
@@ -165,6 +162,8 @@ if [[ ${DOTSH_PROMPT:-} == ohmyposh ]] && (( $+commands[oh-my-posh] )); then
         functions[_omp_restore_rprompt]="${restore%%"$restore_lookup"*}_dotsh_omp_update_tooltip \"\$current_command\""
       }
   fi
+else
+    PROMPT='%F{cyan}%n@%m%f %F{blue}%~%f %# '
 fi
 
 # Mise: attivazione, completamenti e compatibilità asdf dopo il primo prompt.
@@ -190,7 +189,7 @@ fi
 # 5. OTTIMIZZAZIONE & KEYBINDINGS PLUGIN
 # ==============================================================================
 ZSH_AUTOSUGGEST_USE_ASYNC=1
-ZSH_AUTOSUGGEST_MANUAL_REBIND=1
+#ZSH_AUTOSUGGEST_MANUAL_REBIND=1
 ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
 ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 # 1. Evita il bug di ZLE che cancella LPROMPT/RPROMPT quando premi Backspace con ghost text attivo
@@ -246,19 +245,13 @@ if [[ -o interactive ]]; then
       fi
     fi
 
-    if (( $+commands[ssh-add] )) && [[ $DOTSH_SSH_LOAD_KEY == true || $DOTSH_SSH_SHOW_KEY == true ]]; then
-      if [[ -z "${SSH_AUTH_SOCK:-}" ]] && (( $+functions[_start_agent] )); then
-        _start_agent
-      fi
-    fi
-
     if [[ $DOTSH_SSH_SHOW_KEY == true ]]; then
       output_lines+=("🔑 Chiavi SSH attive:")
     fi
 
     if (( $+commands[ssh-add] )) && [[ $DOTSH_SSH_LOAD_KEY == true || $DOTSH_SSH_SHOW_KEY == true ]]; then
       typeset -A _ssh_pub_comments
-      local _pub _fp _loaded_keys _line _label _cfg _id _content _priv
+      local _pub _fp _loaded_keys _agent_status _line _label _cfg _id _content _priv
       local -a _parts _pub_files _priv_files
 
       # 1. Raccoglie tutti i .pub standard in ~/.ssh (e sottocartelle di 1 livello)
@@ -310,13 +303,16 @@ if [[ -o interactive ]]; then
 
         # 5. Legge le chiavi effettivamente attive nell'agente e formatta l'output
         _loaded_keys="$(ssh-add -l 2>/dev/null)"
-        if [[ $? -eq 0 && -n "$_loaded_keys" ]]; then
+        _agent_status=$?
+        if (( _agent_status == 0 )) && [[ -n "$_loaded_keys" ]]; then
           for _line in ${(f)_loaded_keys}; do
             _parts=(${=_line})
             _fp="${_parts[2]}"
             _label="${_ssh_pub_comments[$_fp]:-${(j: :)_parts[3,-2]}}"
             output_lines+=("  • ${_fp} ${_parts[-1]} — %F{cyan}%B${_label}%b%f")
           done
+        elif (( _agent_status == 2 )); then
+          output_lines+=("  %F{242}(agente SSH non disponibile)%f")
         else
           output_lines+=("  %F{242}(nessuna chiave attiva)%f")
         fi

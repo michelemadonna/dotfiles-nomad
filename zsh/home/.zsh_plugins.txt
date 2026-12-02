@@ -14,10 +14,12 @@ mattmc3/zephyr path:plugins/zfunctions
 
 zsh-users/zsh-completions kind:fpath path:src
 
+# Inizializza l’agente prima del banner precmd.
+ohmyzsh/ohmyzsh path:plugins/ssh-agent
+
 # Moduli e plugin caricati in modo asincrono (dopo il 1° prompt!)
 mattmc3/zephyr path:plugins/compstyle kind:defer
 mattmc3/zephyr path:plugins/completion kind:defer
-ohmyzsh/ohmyzsh path:plugins/ssh-agent kind:defer
 ohmyzsh/ohmyzsh path:plugins/sudo kind:defer
 ohmyzsh/ohmyzsh path:plugins/command-not-found kind:defer
 
@@ -30,8 +32,4 @@ $DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-git.plugin.zsh kind:defer
 #$DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-containers.plugin.zsh kind:defer
 #$DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-macos.plugin.zsh kind:defer
 $DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-eza.plugin.zsh kind:defer
-
-#$DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-fastfetch.plugin.zsh
-#$DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-ssh.plugin.zsh
-#$DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-mise.plugin.zsh
 #$DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-pkgmng.plugin.zsh

@@ -125,25 +125,49 @@ _dotsh_show_fastfetch() {
   # ==============================================================================
 # 3. ANTIDOTE (Caricamento Statico Zero-Runtime + Bootstrap Automatico)
 # ==============================================================================
+#_antidote_load() {
+#
+#	if [[ -n "$HOMEBREW_PREFIX" && -f "$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh" ]]; then
+#	  ANTIDOTE_BIN="$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh"
+#	else
+#	  ANTIDOTE_BIN="${ADOTDIR:-$HOME/.antidote}/antidote.zsh"
+#	  if [[ ! -f "$ANTIDOTE_BIN" ]]; then
+#	    mkdir -p "${ANTIDOTE_BIN:h}"
+#	    git clone --depth=1 https://github.com/mattmc3/antidote.git "${ANTIDOTE_BIN:h}" 2>/dev/null
+#	  fi
+#	fi
+#
+#	zsh_plugins="${ZDOTDIR:-$HOME}/.zsh_plugins"
+#	if [[ ! -f "${zsh_plugins}.zsh" || "${zsh_plugins}.txt" -nt "${zsh_plugins}.zsh" ]]; then
+#	  if [[ -f "$ANTIDOTE_BIN" ]]; then
+#	    source "$ANTIDOTE_BIN"
+#	    antidote bundle <"${zsh_plugins}.txt" >|"${zsh_plugins}.zsh"
+#	    zcompile -U "${zsh_plugins}.zsh" 2>/dev/null
+#	  fi
+#	fi
+#	[[ -f "${zsh_plugins}.zsh" ]] && source "${zsh_plugins}.zsh"
+#}
+
 _antidote_load() {
+	# Prefer an installed copy of Antidote and fall back to a checkout in ZDOTDIR.
+	# Antidote generates a static bundle from the manifest and reuses it on startup.
+	for _antidote_dir in \
+		/opt/homebrew/opt/antidote/share/antidote \
+		/usr/local/opt/antidote/share/antidote \
+		/opt/local/share/antidote \
+		"${ZDOTDIR:-$HOME}/.antidote"; do
+		if [[ -d "$_antidote_dir" ]]; then
+			ANTIDOTE_HOME="$_antidote_dir"
+			break
+		fi
+	done
+	unset _antidote_dir
 
-	if [[ -n "$HOMEBREW_PREFIX" && -f "$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh" ]]; then
-	  ANTIDOTE_BIN="$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh"
-	else
-	  ANTIDOTE_BIN="${ADOTDIR:-$HOME/.antidote}/antidote.zsh"
-	  if [[ ! -f "$ANTIDOTE_BIN" ]]; then
-	    mkdir -p "${ANTIDOTE_BIN:h}"
-	    git clone --depth=1 https://github.com/mattmc3/antidote.git "${ANTIDOTE_BIN:h}" 2>/dev/null
-	  fi
-	fi
-
-	zsh_plugins="${ZDOTDIR:-$HOME}/.zsh_plugins"
-	if [[ ! -f "${zsh_plugins}.zsh" || "${zsh_plugins}.txt" -nt "${zsh_plugins}.zsh" ]]; then
-	  if [[ -f "$ANTIDOTE_BIN" ]]; then
-	    source "$ANTIDOTE_BIN"
-	    antidote bundle <"${zsh_plugins}.txt" >|"${zsh_plugins}.zsh"
-	    zcompile -U "${zsh_plugins}.zsh" 2>/dev/null
-	  fi
-	fi
-	[[ -f "${zsh_plugins}.zsh" ]] && source "${zsh_plugins}.zsh"
+	source "${ANTIDOTE_HOME}/antidote.zsh"
+	# Use a new static bundle so existing generated files cannot retain the old
+	# defer options. None of the deferred plugins need to rerun precmd on load.
+	zstyle ':antidote:bundle:*' defer-options '-m'
+	zstyle ':antidote:static' file "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/antidote-bundle-no-precmd.zsh"
+	typeset -g ZSH_AUTOSUGGEST_MANUAL_REBIND=1
+	antidote load
 }

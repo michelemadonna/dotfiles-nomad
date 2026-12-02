@@ -4,10 +4,10 @@ local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}"
 local zdot="${ZDOTDIR:-$HOME/.config/zsh}"
 local zfunc_dir="${ZFUNCDIR:-$zdot/functions}"
 local file count=0
-
 echo "🧹 1. Pulizia cache (Zsh, Completions, Zephyr, Antidote, Oh My Posh)..."
+ls -l "$cache_dir"
 rm -rf "$cache_dir/zsh" "$cache_dir/zephyr" "$cache_dir/oh-my-posh"
-(( $+commands[oh-my-posh] )) && oh-my-posh cache clear >/dev/null 2>&1
+#(( $+commands[oh-my-posh] )) && oh-my-posh cache clear >/dev/null 2>&1
 rm -f "$zdot"/.zcompdump*(.N) "$HOME"/.zcompdump*(.N)
 rm -f "$zdot/.zsh_plugins.zsh" "$zdot/.zsh_plugins.zsh.zwc"
 rm -f "$zdot/../dotsh.custom.plugins"/*.zwc
