@@ -4,25 +4,17 @@ fi
 builtin source "$DOTFILES_DIR/zsh/helpers/helpers.zsh" || return
 
 
-# Pass the option to Lig before it starts the shell in its PTY.
-#if [[ -o interactive && -z ${LIG_DISABLE-} ]]; then
-#  export LIG_NO_SCROLL=1
-#fi
+# Prefer recoverable space and anchor Lig's popup to the bottom prompt.
+if [[ -o interactive && -z ${LIG_DISABLE-} ]]; then
+  export LIG_NO_SCROLL=${LIG_NO_SCROLL:-1}
+  export LIG_BOTTOM_PROMPT=1
+fi
 
 # >>> lig pre >>>
 if [[ -z ${LIG_DISABLE-} ]]; then
   eval "$("/Users/michele/.local/bin/lig" init zsh pre)"
 fi
 # <<< lig pre <<<
-
-# Lig can restore every row after the visible area is cleared.
-if [[ -o interactive && -t 1 && ${TERM-} != dumb &&
-      -z ${LIG_DISABLE-} && -n ${LIG_TTY-} && $LIG_TTY == "$TTY" &&
-      ${LIG_PID-} == "$PPID" ]] &&
-   (( ! ${+_dotsh_lig_viewport_initialized} && ! ${+_lig_loaded} )); then
-  builtin print -rn -- $'\e[2J\e[H'
-  typeset -g _dotsh_lig_viewport_initialized=1
-fi
 
 # ==============================================================================
 # 0. QUICK PLATFORM AND PATH DETECTION (No Subshells)
@@ -207,26 +199,11 @@ if [[ -o interactive ]]; then
   _zsh_bottom_prompt() {
     # Deferred plugins can replay precmd while ZLE is already editing.
     (( ${+zsh_defer_options} )) && return 0
-    [[ -t 1 && ${TERM-} != dumb ]] && (( LINES > 0 && COLUMNS > 0 )) || return 0
-
-    local lig_viewport=
+    [[ -t 1 && ${TERM-} != dumb ]] && (( LINES > 0 )) || return 0
+    echoti cup $((LINES - 1)) 0 2>/dev/null || return 0
+    # Report the position of each new prompt to Lig after moving the cursor.
     if [[ -z ${LIG_DISABLE-} && -n ${LIG_TTY-} && $LIG_TTY == "$TTY" &&
           ${LIG_PID-} == "$PPID" ]]; then
-      lig_viewport="$LINES:$COLUMNS"
-      if [[ ! -v LIG_NO_SCROLL && -n ${_dotsh_lig_prompt_viewport-} &&
-            $_dotsh_lig_prompt_viewport != "$lig_viewport" ]]; then
-        # Scroll the existing viewport into history before resetting Lig's
-        # screen model. ED2 only runs once the visible rows are blank.
-        builtin print -rn -- $'\e[r'
-        echoti cup $((LINES - 1)) 0 2>/dev/null || return 0
-        builtin print -rn -- "${(pl:$LINES::\n:):-}"$'\e[H\e[2J'
-      fi
-      typeset -g _dotsh_lig_prompt_viewport=$lig_viewport
-    fi
-
-    echoti cup $((LINES - 1)) 0 2>/dev/null || return 0
-    # Report the prompt on the same PTY after moving the cursor.
-    if [[ -n $lig_viewport ]]; then
       builtin print -rn -- $'\e]6973;C;'"${PWD//[$'\a\e']/}"$'\a'
     fi
     return 0
