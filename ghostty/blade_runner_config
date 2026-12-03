@@ -1,0 +1,9 @@
+#https://github.com/alibi85/blade-runner.nvim
+theme = blade-runner
+font-thicken = true
+
+# macOS only (window-colorspace = display-p3 is required for bloom activation):
+window-colorspace = display-p3
+
+custom-shader = shaders/blade-runner-bloom-h.glsl
+custom-shader = shaders/blade-runner-bloom-v.glsl

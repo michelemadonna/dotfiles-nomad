@@ -64,6 +64,7 @@ macos-titlebar-style = transparent
 macos-option-as-alt=left
 macos-titlebar-proxy-icon=hidden
 
+
 cursor-style-blink= false
 cursor-style=block
 cursor-click-to-move=true
@@ -83,10 +84,12 @@ clipboard-write=allow
 #term=xterm-256color
 #keybind = alt+c=esc:c
 
-theme = Astronaut
-config-file=?shaders_config
-config-file=?config.local
 
+
+
+config-file=?astronaut_config
+config-file=?config.local
+config-file=?shaders_config
 
 gtk-toolbar-style=flat
 window-theme=ghostty

@@ -1,0 +1,2 @@
+theme = Astronaut
+custom-shader = shaders/bloom025.glsl

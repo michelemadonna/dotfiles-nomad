@@ -19,8 +19,8 @@ background = #292c33
 foreground = #fefbf6
 cursor-color = #ea4030
 cursor-text = #ea4030
-selection-background = #133649
-selection-foreground = #fefefe
+selection-background = #1858A8
+selection-foreground = #E8EEF5
 
 palette = 16=#000000
 palette = 17=#00005f

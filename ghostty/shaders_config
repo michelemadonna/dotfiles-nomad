@@ -4,8 +4,10 @@ custom-shader-animation=true
 # https://github.com/hackrmomo/ghostty-shaders or https://catskull.net/fun-with-ghostty-shaders.html
 # custom-shader = shaders/animated-gradient-shader.glsl
 # custom-shader = shaders/bettercrt.glsl
+# custom-shader = shaders/blade-runner-bloom-h.glsl
+# custom-shader = shaders/blade-runner-bloom-v.glsl
 # custom-shader = shaders/bloom.glsl
-custom-shader = shaders/bloom025.glsl
+# custom-shader = shaders/bloom025.glsl
 # custom-shader = shaders/bloom050.glsl
 # custom-shader = shaders/bloom060.glsl
 # custom-shader = shaders/bloom075.glsl
