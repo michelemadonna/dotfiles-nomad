@@ -4,12 +4,6 @@ fi
 builtin source "$DOTFILES_DIR/zsh/helpers/helpers.zsh" || return
 
 
-# Prefer recoverable space and anchor Lig's popup to the bottom prompt.
-if [[ -o interactive && -z ${LIG_DISABLE-} ]]; then
-  export LIG_NO_SCROLL=${LIG_NO_SCROLL:-1}
-  export LIG_BOTTOM_PROMPT=1
-fi
-
 # >>> lig pre >>>
 if [[ -z ${LIG_DISABLE-} ]]; then
   eval "$("/Users/michele/.local/bin/lig" init zsh pre)"
@@ -98,6 +92,8 @@ zstyle ':completion:*:options' list-colors '=--*=38;5;81' '=-*=38;5;114'
 
 
 _dotsh_use_ssh_agent() { [[ ${DOTSH_SSH_DISABLE:-0} != 1 ]]; }
+
+#export ANTIDOTE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}/antidote"
 _antidote_load
 
 # Restore priority paths after loading the Zephyr modules.
@@ -199,13 +195,23 @@ if [[ -o interactive ]]; then
   _zsh_bottom_prompt() {
     # Deferred plugins can replay precmd while ZLE is already editing.
     (( ${+zsh_defer_options} )) && return 0
-    [[ -t 1 && ${TERM-} != dumb ]] && (( LINES > 0 )) || return 0
-    echoti cup $((LINES - 1)) 0 2>/dev/null || return 0
-    # Report the position of each new prompt to Lig after moving the cursor.
-    if [[ -z ${LIG_DISABLE-} && -n ${LIG_TTY-} && $LIG_TTY == "$TTY" &&
-          ${LIG_PID-} == "$PPID" ]]; then
-      builtin print -rn -- $'\e]6973;C;'"${PWD//[$'\a\e']/}"$'\a'
+    [[ -t 1 && ${TERM-} != dumb ]] && (( LINES > 0 && COLUMNS > 0 )) || return 0
+
+    if [[ ${1-} == redraw ]]; then
+      local anchor saved_prompt=$PROMPT
+      # Keep the last displayed input line at the bottom when the buffer wraps.
+      local -i prompt_row=$(( LINES - (BUFFERLINES > 1 ? BUFFERLINES : 1) ))
+      anchor=$(echoti cup $(( prompt_row > 0 ? prompt_row : 0 )) 0 2>/dev/null) || return 0
+      # Emit the anchor after ZLE has moved to its previous prompt origin.
+      PROMPT="%{${anchor}%}${saved_prompt}"
+      zle .reset-prompt
+      zle -R
+      PROMPT=$saved_prompt
+      zle .reset-prompt
+    else
+      echoti cup $((LINES - 1)) 0 2>/dev/null || return 0
     fi
+    typeset -g _dotsh_prompt_viewport="$LINES:$COLUMNS"
     return 0
   }
 
@@ -314,6 +320,9 @@ if [[ -o interactive ]]; then
   # Run the banner once, then anchor the prompt at the bottom.
   add-zsh-hook precmd _zsh_startup_ssh_banner
   add-zsh-hook precmd _zsh_bottom_prompt
+  if [[ -t 1 && ${TERM-} != dumb ]]; then
+    builtin source "$DOTFILES_DIR/zsh/helpers/terminal-resize.zsh"
+  fi
 fi
 
 
