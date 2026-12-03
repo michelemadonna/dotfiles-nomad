@@ -1,7 +1,7 @@
 if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
   zmodload zsh/zprof
 fi
-builtin source "$DOTFILES_DIR/zsh/helpers/helpers.zsh" || return
+builtin source "$DOTFILES_DIR/zsh/helpers/utils.zsh" || return
 
 
 # >>> lig pre >>>

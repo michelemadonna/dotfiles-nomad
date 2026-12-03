@@ -30,6 +30,5 @@ zsh-users/zsh-history-substring-search kind:defer
 
 # Local runtime integrations, loaded after init-tools prepares PATH and cache paths.
 $DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-git.plugin.zsh kind:defer
-#$DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-containers.plugin.zsh kind:defer
 $DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-eza.plugin.zsh kind:defer
 #$DOTFILES_DIR/zsh/dotsh.custom.plugins/dotsh-pkgmng.plugin.zsh
