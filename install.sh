@@ -1879,6 +1879,11 @@ install_mise() {
   export PATH
   command -v mise >/dev/null 2>&1 || [ -x "$HOME/.local/bin/mise" ] || return 1
   link_path "$DOTFILES_DIR/mise" "$HOME/.config/mise"
+  if [ "$prompt" = ohmyposh ]; then
+    sh "$DOTFILES_DIR/mise/runtime-prompt/install.sh" "$(command -v mise)"
+  else
+    sh "$DOTFILES_DIR/mise/runtime-prompt/install.sh" --disable
+  fi
   info 'Preparing Mise shell caches'
   sh "$DOTFILES_DIR/zsh/helpers/prepare-mise-cache.sh"
 }

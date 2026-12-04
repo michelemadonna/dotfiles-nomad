@@ -66,7 +66,8 @@ _dotsh_mise_config_needs_activation() {
 _dotsh_mise_context_needs_activation() {
 	emulate -L zsh
 	local context_dir=$PWD file
-	local global_config=${MISE_GLOBAL_CONFIG_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/mise/config.toml}
+	local config_dir=${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}
+	local global_config=${MISE_GLOBAL_CONFIG_FILE:-$config_dir/config.toml}
 	local -a local_files=(
 		.mise.toml
 		mise.toml
@@ -95,17 +96,19 @@ _dotsh_mise_context_needs_activation() {
 	[[ -n ${MISE_CONFIG_FILE:-} || -n ${MISE_ENV:-} ||
 		-n ${MISE_DEFAULT_CONFIG_FILENAME:-} ||
 		-n ${MISE_OVERRIDE_CONFIG_FILENAMES:-} ]] && return 0
+	[[ -f $config_dir/conf.d/dotsh-runtimes.toml ]] && return 0
 	_dotsh_mise_config_needs_activation "$global_config" && return 0
 	_dotsh_mise_tool_versions_active "$HOME/.tool-versions"
 }
 
-if [[ ! -s $mise_activate_cache || $mise_binary -nt $mise_activate_cache ]]; then
+if [[ ! -s $mise_activate_cache || $mise_binary -nt $mise_activate_cache ||
+	  ${(%):-%x} -nt $mise_activate_cache ]]; then
 	[[ -d $mise_cache_dir ]] || command mkdir -p "$mise_cache_dir"
 	if command "$mise_binary" --quiet activate zsh >| "$mise_activate_raw_tmp"; then
 		while IFS= read -r line; do
 			# Keep the hook function and its precmd/chpwd registration, but defer
 			# the initial hook-env call until the first prompt.
-			[[ $line == _mise_hook ]] && continue
+			[[ $line == _mise_hook || $line == "_mise_hook --force" ]] && continue
 			print -r -- "$line"
 		done < "$mise_activate_raw_tmp" >| "$mise_activate_tmp"
 		command mv -f "$mise_activate_tmp" "$mise_activate_cache"
@@ -162,9 +165,24 @@ if (( $+functions[_mise_hook_precmd] && $+functions[_mise_hook_chpwd] )); then
 	typeset -gF _DOTSH_MISE_LAST_REFRESH=$EPOCHREALTIME
 	typeset -g _DOTSH_MISE_LAST_PATH=$PATH
 
+	_dotsh_mise_version_overrides() {
+		local name
+		local -a state
+		for name in ${(ok)parameters[(I)MISE_*_VERSION]}; do
+			state+=("$name=${(P)name}")
+		done
+		REPLY="${MISE_ENV-}"$'\n'"${MISE_DISABLE_TOOLS-}"$'\n'"${(F)state}"
+	}
+
+	local REPLY
+	_dotsh_mise_version_overrides
+	typeset -g _DOTSH_MISE_LAST_OVERRIDES=$REPLY
+
 	_dotsh_mise_precmd_hook() {
 		emulate -L zsh
 		local -F now=$EPOCHREALTIME
+		local REPLY
+		_dotsh_mise_version_overrides
 
 		if [[ ${__MISE_ZSH_CHPWD_RAN:-0} == 1 ]]; then
 			# Let Mise consume its chpwd marker without invoking hook-env twice.
@@ -176,7 +194,8 @@ if (( $+functions[_mise_hook_precmd] && $+functions[_mise_hook_chpwd] )); then
 			fi
 		else
 			if (( ! ${_DOTSH_MISE_REFRESH_REQUIRED:-0} )) &&
-				[[ $PATH == ${_DOTSH_MISE_LAST_PATH:-} ]]; then
+				[[ $PATH == ${_DOTSH_MISE_LAST_PATH:-} &&
+				   $REPLY == "$_DOTSH_MISE_LAST_OVERRIDES" ]]; then
 				if (( ${_DOTSH_MISE_REFRESH_SECONDS:-5} > 0 )) &&
 				(( now - ${_DOTSH_MISE_LAST_REFRESH:-0} <
 					${_DOTSH_MISE_REFRESH_SECONDS:-5} )); then
@@ -201,12 +220,19 @@ if (( $+functions[_mise_hook_precmd] && $+functions[_mise_hook_chpwd] )); then
 			fi
 		fi
 
-		typeset -g _DOTSH_MISE_LAST_PATH=$PATH
+		typeset -g _DOTSH_MISE_LAST_PATH=$PATH _DOTSH_MISE_LAST_OVERRIDES=$REPLY
 		typeset -gF _DOTSH_MISE_LAST_REFRESH=$EPOCHREALTIME
 		typeset -gi _DOTSH_MISE_REFRESH_REQUIRED=0
 	}
 
 	precmd_functions=(${precmd_functions/_mise_hook_precmd/_dotsh_mise_precmd_hook})
+
+	# The existing Mise refresh must precede the Oh My Posh environment snapshot.
+	if [[ ${DOTSH_PROMPT:-} == ohmyposh && ${precmd_functions[(Ie)_omp_precmd]} != 0 ]]; then
+		precmd_functions=(${precmd_functions:#_dotsh_mise_precmd_hook})
+		local -i omp_precmd_index=${precmd_functions[(Ie)_omp_precmd]}
+		precmd_functions[omp_precmd_index]=(_dotsh_mise_precmd_hook _omp_precmd)
+	fi
 else
 	# Compatibility fallback for older activation scripts that register the
 	# same `_mise_hook` function for chpwd and precmd.

@@ -115,7 +115,7 @@ if ! "$mise_binary" --quiet activate zsh >"$activation_raw"; then
   rm -f "$activation_raw" "$activation_tmp"
   die 'Could not generate the Mise activation cache.'
 fi
-awk '$0 != "_mise_hook" { print }' "$activation_raw" >"$activation_tmp"
+awk '$0 != "_mise_hook" && $0 != "_mise_hook --force" { print }' "$activation_raw" >"$activation_tmp"
 rm -f "$activation_raw"
 if ! zsh -n "$activation_tmp"; then
   rm -f "$activation_tmp"

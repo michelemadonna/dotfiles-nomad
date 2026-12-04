@@ -1,0 +1,774 @@
+{
+  "angular": {
+    "args": [
+      "version"
+    ],
+    "bins": [
+      "ng"
+    ],
+    "js": "node_modules/@angular/cli/bin/ng.js",
+    "markers": [
+      "angular.json",
+      "node_modules/@angular/cli"
+    ],
+    "pattern": "Angular CLI:%s*([%d][%w.+-]*)"
+  },
+  "argocd": {
+    "args": [
+      "version",
+      "--client",
+      "--short"
+    ],
+    "bins": [
+      "argocd"
+    ],
+    "markers": [
+      ".argocd",
+      "argocd.yaml"
+    ],
+    "pattern": "argocd:%s*v?([%d][%w.+-]*)"
+  },
+  "aspire": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "aspire"
+    ],
+    "markers": [
+      "aspire.config.json",
+      ".aspire"
+    ]
+  },
+  "aurelia": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "au"
+    ],
+    "js": "node_modules/aurelia-cli/bin/aurelia.js",
+    "markers": [
+      "aurelia_project",
+      "node_modules/aurelia-cli"
+    ]
+  },
+  "azfunc": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "func"
+    ],
+    "markers": [
+      "host.json",
+      "local.settings.json"
+    ]
+  },
+  "bazel": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "bazel",
+      "bazelisk"
+    ],
+    "markers": [
+      "MODULE.bazel",
+      "WORKSPACE",
+      "WORKSPACE.bazel",
+      ".bazelversion"
+    ]
+  },
+  "buf": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "buf"
+    ],
+    "markers": [
+      "buf.yaml",
+      "buf.work.yaml",
+      "buf.gen.yaml"
+    ]
+  },
+  "bun": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "bun"
+    ],
+    "runtime": true
+  },
+  "clojure": {
+    "args": [
+      "-Sdescribe"
+    ],
+    "bins": [
+      "clojure"
+    ],
+    "pattern": ":version%s+\"([^\"]+)\"",
+    "runtime": true
+  },
+  "cmake": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "cmake"
+    ],
+    "markers": [
+      "CMakeLists.txt",
+      "CMakePresets.json"
+    ]
+  },
+  "crystal": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "crystal"
+    ],
+    "runtime": true
+  },
+  "dart": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "dart"
+    ],
+    "runtime": true,
+    "stderr": true
+  },
+  "deno": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "deno"
+    ],
+    "runtime": true
+  },
+  "docker": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "docker"
+    ],
+    "markers": [
+      "Dockerfile",
+      "compose.yaml",
+      "compose.yml",
+      "docker-compose.yaml",
+      "docker-compose.yml"
+    ]
+  },
+  "dotnet": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "dotnet"
+    ],
+    "runtime": true
+  },
+  "elixir": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "elixir"
+    ],
+    "pattern": "Elixir%s+([%d][%w.+-]*)",
+    "runtime": true,
+    "stderr": true
+  },
+  "firebase": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "firebase"
+    ],
+    "js": "node_modules/firebase-tools/lib/bin/firebase.js",
+    "markers": [
+      "firebase.json",
+      ".firebaserc"
+    ]
+  },
+  "flutter": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "flutter"
+    ],
+    "pattern": "Flutter%s+([%d][%w.+-]*)",
+    "runtime": true
+  },
+  "fortran": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "gfortran",
+      "flang",
+      "ifx"
+    ],
+    "runtime": true
+  },
+  "gitversion": {
+    "args": [
+      "/version"
+    ],
+    "bins": [
+      "gitversion",
+      "dotnet-gitversion"
+    ],
+    "markers": [
+      "GitVersion.yml",
+      "GitVersion.yaml"
+    ]
+  },
+  "go": {
+    "args": [
+      "version"
+    ],
+    "bins": [
+      "go"
+    ],
+    "runtime": true
+  },
+  "gpgagent": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "gpg-agent"
+    ],
+    "markers": [
+      ".gnupg"
+    ]
+  },
+  "gradle": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "gradle"
+    ],
+    "markers": [
+      "build.gradle",
+      "build.gradle.kts",
+      "settings.gradle",
+      "settings.gradle.kts"
+    ],
+    "pattern": "Gradle%s+([%d][%w.+-]*)"
+  },
+  "haskell": {
+    "args": [
+      "--numeric-version"
+    ],
+    "bins": [
+      "ghc"
+    ],
+    "runtime": true
+  },
+  "helm": {
+    "args": [
+      "version",
+      "--short"
+    ],
+    "bins": [
+      "helm"
+    ],
+    "markers": [
+      "Chart.yaml",
+      "helmfile.yaml"
+    ]
+  },
+  "java": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "java",
+      "javac"
+    ],
+    "runtime": true
+  },
+  "julia": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "julia"
+    ],
+    "runtime": true
+  },
+  "kotlin": {
+    "args": [
+      "-version"
+    ],
+    "bins": [
+      "kotlinc"
+    ],
+    "runtime": true,
+    "stderr": true
+  },
+  "kubectl": {
+    "args": [
+      "version",
+      "--client"
+    ],
+    "bins": [
+      "kubectl"
+    ],
+    "markers": [
+      "kustomization.yaml",
+      "kustomization.yml",
+      ".kube"
+    ],
+    "pattern": "Client Version:%s*v?([%d][%w.+-]*)"
+  },
+  "language": {
+    "runtime": true
+  },
+  "lua": {
+    "args": [
+      "-v"
+    ],
+    "bins": [
+      "lua",
+      "luajit"
+    ],
+    "runtime": true,
+    "stderr": true
+  },
+  "mojo": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "mojo"
+    ],
+    "runtime": true
+  },
+  "mvn": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "mvn"
+    ],
+    "markers": [
+      "pom.xml",
+      ".mvn"
+    ]
+  },
+  "nbgv": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "nbgv"
+    ],
+    "markers": [
+      "version.json"
+    ]
+  },
+  "nim": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "nim"
+    ],
+    "pattern": "Version%s+([%d][%w.+-]*)",
+    "runtime": true
+  },
+  "nix-shell": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "nix-shell"
+    ],
+    "markers": [
+      "shell.nix",
+      "default.nix",
+      "flake.nix"
+    ]
+  },
+  "node": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "node",
+      "nodejs"
+    ],
+    "runtime": true
+  },
+  "npm": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "npm"
+    ],
+    "js": "node_modules/npm/bin/npm-cli.js",
+    "markers": [
+      "package-lock.json",
+      "npm-shrinkwrap.json"
+    ]
+  },
+  "nx": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "nx"
+    ],
+    "js": "node_modules/nx/bin/nx.js",
+    "markers": [
+      "nx.json",
+      "node_modules/nx"
+    ],
+    "pattern": "Local:%s*v?([%d][%w.+-]*)"
+  },
+  "ocaml": {
+    "args": [
+      "-version"
+    ],
+    "bins": [
+      "ocaml"
+    ],
+    "runtime": true
+  },
+  "perl": {
+    "args": [
+      "-v"
+    ],
+    "bins": [
+      "perl"
+    ],
+    "pattern": "%(v([%d][%w.+-]*)%)",
+    "runtime": true
+  },
+  "php": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "php"
+    ],
+    "runtime": true
+  },
+  "pnpm": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "pnpm"
+    ],
+    "js": "node_modules/pnpm/bin/pnpm.cjs",
+    "markers": [
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml"
+    ]
+  },
+  "python": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "python3",
+      "python"
+    ],
+    "runtime": true
+  },
+  "quasar": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "quasar"
+    ],
+    "js": "node_modules/@quasar/cli/bin/quasar",
+    "markers": [
+      "quasar.config.js",
+      "quasar.config.ts",
+      "node_modules/@quasar/cli"
+    ]
+  },
+  "r": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "R",
+      "Rscript"
+    ],
+    "runtime": true
+  },
+  "react": {
+    "args": [
+      "ls",
+      "react",
+      "--depth=0",
+      "--offline"
+    ],
+    "bins": [
+      "npm"
+    ],
+    "markers": [
+      "node_modules/react"
+    ],
+    "pattern": "react@([%d][%w.+-]*)",
+    "project_probe": true
+  },
+  "ruby": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "ruby"
+    ],
+    "runtime": true
+  },
+  "rust": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "rustc"
+    ],
+    "runtime": true
+  },
+  "sshagent": {
+    "args": [
+      "-V"
+    ],
+    "bins": [
+      "ssh"
+    ],
+    "markers": [
+      ".ssh"
+    ],
+    "stderr": true
+  },
+  "svelte": {
+    "args": [
+      "ls",
+      "svelte",
+      "--depth=0",
+      "--offline"
+    ],
+    "bins": [
+      "npm"
+    ],
+    "markers": [
+      "node_modules/svelte",
+      "svelte.config.js",
+      "svelte.config.ts"
+    ],
+    "pattern": "svelte@([%d][%w.+-]*)",
+    "project_probe": true
+  },
+  "swift": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "swift"
+    ],
+    "runtime": true
+  },
+  "talosctl": {
+    "args": [
+      "version",
+      "--client"
+    ],
+    "bins": [
+      "talosctl"
+    ],
+    "markers": [
+      ".talos",
+      "talosconfig"
+    ],
+    "pattern": "Tag:%s*v?([%d][%w.+-]*)"
+  },
+  "taskwarrior": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "task"
+    ],
+    "markers": [
+      ".taskrc",
+      ".task"
+    ]
+  },
+  "tauri": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "cargo-tauri"
+    ],
+    "js": "node_modules/@tauri-apps/cli/tauri.js",
+    "markers": [
+      "src-tauri",
+      "tauri.conf.json"
+    ]
+  },
+  "terraform": {
+    "args": [
+      "version"
+    ],
+    "bins": [
+      "terraform"
+    ],
+    "markers": [
+      ".terraform",
+      ".terraform.lock.hcl",
+      "main.tf"
+    ]
+  },
+  "timewarrior": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "timew"
+    ],
+    "markers": [
+      ".timewarrior"
+    ]
+  },
+  "ui5tooling": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "ui5"
+    ],
+    "js": "node_modules/@ui5/cli/bin/ui5.cjs",
+    "markers": [
+      "ui5.yaml",
+      "ui5-local.yaml"
+    ]
+  },
+  "umbraco": {
+    "args": [
+      "list",
+      "package",
+      "--include-transitive",
+      "--no-restore"
+    ],
+    "bins": [
+      "dotnet"
+    ],
+    "markers": [
+      "umbraco",
+      "umbraco-project"
+    ],
+    "pattern": "Umbraco%.Cms%s+[%d][%w.+-]*%s+([%d][%w.+-]*)",
+    "project_probe": true
+  },
+  "unity": {
+    "markers": [
+      "ProjectSettings/ProjectVersion.txt"
+    ],
+    "metadata": "ProjectSettings/ProjectVersion.txt",
+    "pattern": "m_EditorVersion:%s*([%d][%w.+-]*)"
+  },
+  "uno": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "uno-check"
+    ],
+    "markers": [
+      ".uno",
+      "uno.settings"
+    ]
+  },
+  "unreal": {
+    "markers": [
+      "Config/DefaultEngine.ini",
+      "Build/Build.version"
+    ]
+  },
+  "v": {
+    "args": [
+      "version"
+    ],
+    "bins": [
+      "v"
+    ],
+    "runtime": true
+  },
+  "vala": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "valac"
+    ],
+    "runtime": true
+  },
+  "xmake": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "xmake"
+    ],
+    "markers": [
+      "xmake.lua"
+    ]
+  },
+  "yarn": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "yarn"
+    ],
+    "js": "node_modules/yarn/bin/yarn.js",
+    "markers": [
+      "yarn.lock",
+      ".yarnrc.yml"
+    ]
+  },
+  "zig": {
+    "args": [
+      "version"
+    ],
+    "bins": [
+      "zig"
+    ],
+    "runtime": true
+  },
+  "zvm": {
+    "args": [
+      "--version"
+    ],
+    "bins": [
+      "zvm"
+    ],
+    "markers": [
+      "build.zig",
+      "build.zig.zon",
+      ".zvmrc"
+    ]
+  }
+}

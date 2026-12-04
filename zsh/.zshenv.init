@@ -5,7 +5,7 @@ if [ -n "${ZSH_VERSION-}" ]; then
   export KEYTIMEOUT=1
 
   export DOTFILES_DIR=${DOTFILES_DIR:-$HOME/.dotfiles}                                            
-  export ZDOTDIR="$DOTFILES_DIR/zsh/home2"
+  export ZDOTDIR="$DOTFILES_DIR/zsh/home"
   export HISTFILE="$HOME/.local/state/zsh/history"
   export HISTORY_IGNORE="(cd ..|l[s]#( *)#|pwd *|exit *|date *|* --help)"
   export XDG_CACHE_HOME=${XDG_CACHE_HOME:-$HOME/.cache}

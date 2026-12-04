@@ -102,6 +102,9 @@ path=("./local/bin" "$HOME/.local/bin" $path)
 export PATH
 fpath=("$ZSH_CUSTOM_COMP_DIR" $fpath)
 
+# A nested shell can inherit runtime text for the parent shell's directory.
+unset DOTSH_RUNTIMES
+
 # Render Oh My Posh updates while ZLE is idle.
 if [[ ${DOTSH_PROMPT:-} == ohmyposh ]] && (( $+commands[oh-my-posh] )); then
   export POSH_STREAMING=10
@@ -148,10 +151,16 @@ fi
 if [[ ${DOTSH_USE_MISE:-true} == true ]] && (( $+commands[mise] )); then
   _zsh_load_mise() {
     (( ${_zsh_mise_loaded:-0} )) && return 0
+    local previous_runtimes=${DOTSH_RUNTIMES-}
     builtin source "$DOTFILES_DIR/zsh/helpers/mise.zsh" || return
     typeset -gi _zsh_mise_loaded=1
     if (( _DOTSH_MISE_CONTEXT_ACTIVE )); then
-      _dotsh_mise_precmd_hook
+      _dotsh_mise_precmd_hook || return
+    fi
+    # Deferred precmd hooks skip Oh My Posh while ZLE is already editing.
+    if [[ ${DOTSH_RUNTIMES-} != $previous_runtimes ]] &&
+       (( $+functions[_dotsh_omp_exec_prompt] )) && zle; then
+      _dotsh_omp_request_prompt
     fi
   }
   if (( $+functions[zsh-defer] )); then

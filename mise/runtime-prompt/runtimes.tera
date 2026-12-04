@@ -1,0 +1,48 @@
+{%- set icons = @ICONS@ -%}
+{%- set candidates = @CANDIDATES@ -%}
+{%- set identifiers = @IDENTIFIERS@ -%}
+{%- set external = env.DOTSH_RUNTIMES | default(value="") -%}
+{%- set marker = "dotsh-discovery-v1:" -%}
+{%- set marker_length = marker | length -%}
+{%- if external[0:marker_length] == marker -%}
+    {%- set external_rows = external | trim_start(pat=marker) | split(pat="|") -%}
+{%- set seen = [] -%}
+{%- set rendered = [] -%}
+{%- for identifier in identifiers -%}
+    {%- set_global has_managed_version = false -%}
+    {%- for name in candidates[identifier] -%}
+        {%- if tools[name] is defined -%}
+            {%- set selected = tools[name] -%}
+            {%- if selected is array -%}
+                {%- set versions = selected -%}
+            {%- else -%}
+                {%- set versions = [selected] -%}
+            {%- endif -%}
+            {%- for entry in versions -%}
+                {%- if entry.version is defined and entry.version != "system" and entry.version != "" -%}
+                    {%- set key = identifier ~ "=" ~ entry.version -%}
+                    {%- if key not in seen -%}
+                        {%- set_global seen = [...seen, key] -%}
+                        {%- set_global rendered = [...rendered, icons[identifier] ~ " " ~ entry.version] -%}
+                    {%- endif -%}
+                    {%- set_global has_managed_version = true -%}
+                {%- endif -%}
+            {%- endfor -%}
+        {%- endif -%}
+    {%- endfor -%}
+    {%- if not has_managed_version -%}
+        {%- set prefix = identifier ~ "=" -%}
+        {%- set prefix_length = prefix | length -%}
+        {%- for row in external_rows -%}
+            {%- if row[0:prefix_length] == prefix -%}
+                {%- set version = row | trim_start(pat=prefix) -%}
+                {%- if version != "" and row not in seen -%}
+                    {%- set_global seen = [...seen, row] -%}
+                    {%- set_global rendered = [...rendered, icons[identifier] ~ " " ~ version] -%}
+                {%- endif -%}
+            {%- endif -%}
+        {%- endfor -%}
+    {%- endif -%}
+{%- endfor -%}
+{{- rendered | join(sep="  ") -}}
+{%- endif -%}
