@@ -184,6 +184,7 @@ _dotsh_omp_initial_prompt() {
 
   # Match the bundled theme's OS, path and session segments without launching a process.
   PS1="%k%F{#F3AE35}%K{#F3AE35}%F{#262B44}$os_icon "
-  PS1+="%K{#F07623}%F{#F3AE35}%F{#E0DEF4} $path_icon  %3~ "
-  PS1+="%K{#4B95E9}%F{#F07623}%F{#E0DEF4} $session_icon%k%F{#4B95E9}%f "
+  # Close and reopen each segment against the terminal background.
+  PS1+="%k%F{#F3AE35}%F{#F07623}%S%s%K{#F07623}%F{#E0DEF4} $path_icon  %3~ "
+  PS1+="%k%F{#F07623}%F{#4B95E9}%S%s%K{#4B95E9}%F{#E0DEF4} $session_icon%k%F{#4B95E9}%f "
 }
