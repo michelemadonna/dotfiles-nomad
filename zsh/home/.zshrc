@@ -345,12 +345,10 @@ fi
 alias _dig=dogggo _ping=gping _hex=hexyl _curl=http _ps=procs _top=btop
 alias _ls='command ls' nodejs='node'
 
-codex() {
-    DOTSH_AGENT=1 command codex "$@"
+codexx() {
+  DOTSH_AGENT=1 command codex "$@"
 }
 
-alias codex-economy='codex -c model_reasoning_effort=low'
-alias codex-deep='codex -c model_reasoning_effort=high'
 alias codex-max='codex -c model_reasoning_effort=xhigh'
 alias codex-offsec='codex -c mcp_servers.kali.enabled=true'
 
@@ -378,3 +376,11 @@ fi
 if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
   zprof
 fi
+
+# ai-harness: Codex profiles
+alias codex-ultra-economy='codex --profile ultra-economy'
+alias codex-economy='codex --profile economy'
+alias codex-balanced='codex --profile balanced'
+alias codex-deep='codex --profile deep'
+alias codex-frontier='codex --profile frontier'
+# ai-harness: end profiles

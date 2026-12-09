@@ -87,7 +87,7 @@ clipboard-write=allow
 
 
 
-config-file=?astronaut_config
+config-file=?blade_runner_config
 config-file=?config.local
 config-file=?shaders_config
 

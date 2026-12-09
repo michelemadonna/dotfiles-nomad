@@ -25,7 +25,7 @@ prev = [
     "ctrl-p",
 ]
 dismiss = ["esc"]
-toggle = ["ctrl-space"]
+toggle = ["tab"]
 history = ["ctrl-r"]
 folder_history = ["alt-r"]
 accept_and_run = ["shift-enter"]
@@ -35,7 +35,7 @@ fuzzy = true
 enter_accepts = "auto"
 enter_runs_commands = []
 insert_space = false
-files_first = true
+files_first = false
 files_first_commands = [
     "code",
     "code-insiders",
@@ -124,9 +124,11 @@ options_after_dash = [
 show_on_empty_token = true
 complete_commands = false
 toggle_only = true
+wrap_around = false
 online = true
 history = true
 history_success_only = false
+git_status_badges = true
 generator_timeout_ms = 5000
 generator_cache_ms = 5000
 disabled_commands = []
@@ -134,63 +136,35 @@ completers = ["shell"]
 help_parsing = true
 help_timeout_ms = 2000
 help_skip = []
+program_resume = false
 
-#[preview]
-#enabled = true
-#show_on = "on_hover"
-#on_hover_open_delay = 500
-#animation = "none"
-#animation_duration_ms = 300
-#min_height = 10
-#adaptive_size = true
-#scroll_step = 3
-#max_bytes = 262144
-#timeout_ms = 2000
-#cache_entries = 16
-#mouse = true
-#show_title = true
-#
-#[preview.keys]
-#toggle = "alt-p"
-#zoom = "alt-z"
-#open = ""
-#close = ""
-#up = "alt-up"
-#down = "alt-down"
-#page_up = "page-up"
-#page_down = "page-down"
-#
-#[preview.text]
-#backend = "native"
-#fallback = "native"
-#output = "ansi"
-#max_lines = 200
-#
-#[preview.image]
-#backend = "native"
-#fallback = "native"
-#output = "ansi"
-#max_lines = 200
-#
-#[preview.archive]
-#backend = "native"
-#fallback = "native"
-#output = "ansi"
-#max_lines = 200
-#
-#[preview.media]
-#backend = "native"
-#fallback = "native"
-#output = "ansi"
-#max_lines = 200
-#
-#[preview.directory]
-#backend = "native"
-#fallback = "native"
-#output = "ansi"
-#max_lines = 200
-#
-#[preview.rules]
+[preview]
+enabled = true
+show_on = "on_hover"
+on_hover_open_delay = 500
+animation = "none"
+animation_duration_ms = 300
+min_height = 10
+max_height = 20
+adaptive_size = true
+scroll_step = 3
+max_bytes = 262144
+timeout_ms = 2000
+cache_entries = 16
+mouse = true
+show_title = true
+
+[preview.keys]
+toggle = "ctrl-space"
+zoom = "alt-z"
+open = ""
+close = ""
+up = "alt-up"
+down = "alt-down"
+page_up = "page-up"
+page_down = "page-down"
+
+[preview.rules]
 
 # [colors] changes any of the theme's: "#rrggbb", a 256-color number, or "default".
 # [colors]
@@ -213,3 +187,154 @@ help_skip = []
 # folder = "📁"
 # git-branch = { color = "208" }
 # "*.rs" = { glyph = "🦀", color = "#dea584" }
+
+
+# External preview tools. Enable previews in the [preview] section to show them.
+# Each provider uses the configured tool when it is available and lets Lig use
+# its built-in renderer if the command fails.
+[preview.directory]
+backend = "shell"
+interpreter = "sh"
+script = '''
+if command -v eza >/dev/null 2>&1; then
+    exec eza --color=always --icons=always --group-directories-first --git --git-ignore --tree --level=3 -a -- "$LIG_PREVIEW_FILE"
+elif command -v tree >/dev/null 2>&1; then
+    exec tree -a -C -L 3 --gitignore -- "$LIG_PREVIEW_FILE"
+else
+    exec ls -la -- "$LIG_PREVIEW_FILE"
+fi
+'''
+output = "ansi"
+fallback = "native"
+
+[preview.text]
+backend = "shell"
+interpreter = "sh"
+script = '''
+if command -v bat >/dev/null 2>&1; then
+    exec bat --color=always --style=numbers --paging=never --line-range=:500 -- "$LIG_PREVIEW_FILE"
+elif command -v batcat >/dev/null 2>&1; then
+    exec batcat --color=always --style=numbers --paging=never --line-range=:500 -- "$LIG_PREVIEW_FILE"
+else
+    exec sed -n '1,500p' "$LIG_PREVIEW_FILE"
+fi
+'''
+max_lines = 500
+output = "ansi"
+fallback = "native"
+
+[preview.image]
+backend = "command"
+command = ["chafa", "--format=symbols", "--animate=off", "--size={width}x{height}", "--", "{file}"]
+output = "ansi"
+fallback = "native"
+
+[preview.media]
+backend = "shell"
+interpreter = "sh"
+script = '''
+if command -v mediainfo >/dev/null 2>&1; then
+    exec mediainfo -- "$LIG_PREVIEW_FILE"
+fi
+exec file -- "$LIG_PREVIEW_FILE"
+'''
+output = "plain"
+fallback = "native"
+
+[preview.archive]
+backend = "shell"
+interpreter = "sh"
+script = '''
+if command -v 7zz >/dev/null 2>&1; then
+    exec 7zz l -ba -bd -p- -- "$LIG_PREVIEW_FILE"
+elif command -v 7z >/dev/null 2>&1; then
+    exec 7z l -ba -bd -p- -- "$LIG_PREVIEW_FILE"
+fi
+exec file -- "$LIG_PREVIEW_FILE"
+'''
+max_lines = 300
+output = "plain"
+fallback = "native"
+
+# [colors] changes any of the theme's: "#rrggbb", a 256-color number, or "default".
+# [colors]
+# bg = "#1e1e2e"
+# fg = "#cdd6f4"
+# selected_bg = "#45475a"
+# selected_fg = "#ffffff"
+# description_fg = "244"
+# selected_description_fg = "250"
+# match_fg = "214"
+# border_fg = "240"
+# border_bg = "default"
+# scrollbar_fg = "238"
+# scrollbar_thumb = "244"
+# info_fg = "244"
+
+# [icons] by name (`lig icons` lists them), by extension ("*.rs") or file name: a glyph,
+# a color, or both.
+# [icons]
+# folder = "📁"
+# git-branch = { color = "208" }
+# "*.rs" = { glyph = "🦀", color = "#dea584" }
+
+
+## Git diff in Lig. With previews enabled and delta on PATH, Alt+Z can use
+## delta --side-by-side --paging=never --width=<content columns>
+## for git add, diff and restore. The content area must be at least 80 columns.
+
+## Run these contextual reference commands from their fzf-tab handlers,
+## which supply $word, $group and $words.
+##
+## Git checkout/switch/merge/rebase
+##   git log --color=always --graph --decorate --date=short --max-count=30 \
+##       --pretty=format:"%C(auto)%h%C(reset) %C(blue)%ad%C(reset) %C(auto)%d%C(reset) %s %C(dim white)- %an%C(reset)" \
+##       -- "$word" 2>/dev/null
+## Git show/log
+##   git show --color=always --decorate --stat "$word" 2>/dev/null
+## Git fetch/pull/push
+##   git remote get-url "$word" 2>/dev/null
+##   git remote show "$word" 2>/dev/null
+##
+## MacPorts, for available or installed ports
+##   port info "$word" 2>/dev/null
+## APT install/reinstall
+##   apt-cache policy -- "$word" 2>/dev/null
+##   apt-cache show --no-all-versions -- "$word" 2>/dev/null
+## APT remove/purge
+##   dpkg-query -W -f='Package: ${Package}\nVersion: ${Version}\nArchitecture: ${Architecture}\nStatus: ${Status}\n\n${Description}\n' "$word" 2>/dev/null
+##   apt-cache policy -- "$word" 2>/dev/null
+## APT show and other actions
+##   apt-cache show -- "$word" 2>/dev/null
+##
+## kill/ps, for numeric candidates
+##   ps -p "$word" -o pid,ppid,user,%cpu,%mem,etime,lstart,command -ww 2>/dev/null
+## pkill/killall
+##   pgrep -fl -- "$word" 2>/dev/null
+##
+## SSH/SCP/SFTP. Read the SSH config when available and query DNS when dig
+## is on PATH. Remove the user and remote path from the candidate first.
+##   host="${word%%:*}"
+##   host="${host##*@}"
+##   awk -v host="$host" '
+##       BEGIN { IGNORECASE = 1; found = 0 }
+##       /^[[:space:]]*Host[[:space:]]+/ {
+##           if (found) exit
+##           for (i = 2; i <= NF; i++) {
+##               if ($i == host) { found = 1; print; break }
+##           }
+##           next
+##       }
+##       found { print }
+##   ' ~/.ssh/config
+##   dig +short "$host" 2>/dev/null
+##
+## Man pages
+##   MANWIDTH="${FZF_PREVIEW_COLUMNS:-90}" man "$word" 2>/dev/null | col -bx | head -n 300
+## Environment variables (Zsh)
+##   name="${word#\$}"
+##   printf "%s=%s\n" "$name" "${(P)name}"
+##
+## systemd on Linux
+##   SYSTEMD_COLORS=1 systemctl status "$word" --no-pager --full 2>/dev/null
+##   SYSTEMD_COLORS=1 journalctl -u "$word" --no-pager -n 100 2>/dev/null

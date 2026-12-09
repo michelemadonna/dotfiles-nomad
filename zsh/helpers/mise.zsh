@@ -728,7 +728,7 @@ _dotsh_mise_write_system_use() (
   command mv -f -- "$draft" "$file"
 )
 
-export MISE_QUIET=1
+#export MISE_QUIET=1
 mise () {
   if [[ "$1" == use || "$1" == u ]]; then
     shift
@@ -815,10 +815,10 @@ mise () {
     typeset -gi _DOTSH_MISE_REFRESH_REQUIRED=1
   elif [[ "$1" == install || "$1" == i || "$1" == uninstall ||
           "$1" == prune || "$1" == upgrade || "$1" == up ]]; then
-    export MISE_QUIET=0
+    #export MISE_QUIET=0
     mise_orig "$@"
     local mise_status=$?
-    export MISE_QUIET=1
+    #export MISE_QUIET=1
     if (( mise_status == 0 )); then
       _dotsh_refresh_mise_asdf_compat || return
       typeset -gi _DOTSH_MISE_REFRESH_REQUIRED=1
