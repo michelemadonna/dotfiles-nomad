@@ -43,3 +43,6 @@ zsh/home/.antidote
 zsh/home/.zshenv
 
 zsh/home/.zsh_plugins.zsh
+zsh/home2/
+
+/mise/conf.d/dotsh-runtimes.toml

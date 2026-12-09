@@ -1,9 +1,10 @@
 # Mise runtime prompt
 
 Oh My Posh reads `DOTSH_RUNTIMES` in a single right-prompt segment. The segment
-appears only in a directory with `mise.toml` or `.tool-versions`, or in a
+appears only in a project with a Mise TOML or `.tool-versions`, or in a
 subdirectory of such a project. The home directory's configuration does not
-enable it. Mise provides installed active versions in the order selected.
+enable it. The prompt shows installed active versions and versions explicitly
+requested by a project's Mise TOML, including lazy and missing versions.
 The formatter normalizes aliases, groups runtimes and tools in alphabetical
 order, and displays each runtime and version pair once. Leaving a project
 drops its entries on the next environment refresh. Zsh still loads Mise after
@@ -11,8 +12,8 @@ the first drawing, so the first prompt can have an empty runtime segment.
 
 | Mise version | Mode |
 | --- | --- |
-| 2026.12.2 or newer | Mise-managed versions, explicit system runtimes, and project CLI discovery |
-| 2026.9.1 through 2026.12.1 | Mise-managed versions |
+| 2026.12.2 or newer | Declared tools, Mise-managed versions, explicit system runtimes, and project CLI discovery |
+| 2026.9.1 through 2026.12.1 | Declared tools and Mise-managed versions |
 | Older or absent | The theme works with an empty runtime segment |
 
 The macOS/Linux installer enables the fragment when Mise and Oh My Posh are
@@ -49,8 +50,10 @@ Docker contexts, Kubernetes namespaces, and cloud accounts stay in Oh My Posh.
 In an eligible project, CLI versions are shown when selected in Mise or when
 their catalog marker matches the project.
 
-Installed versions that Mise resolves take precedence. An explicit `system`
-selection leaves the runtime eligible for discovery on `PATH`. The Mise
+Installed versions that Mise resolves take precedence. For lazy or missing
+tools, the prompt shows the requested version from an offline
+`mise ls --current --json` lookup. Tools without an icon show their name.
+An explicit `system` selection remains eligible for discovery on `PATH`. The Mise
 template passes the current directory and managed and system tool names to the
 Lua hook as JSON. The hook checks for a project configuration before rendering
 versions. In discovery mode it uses Mise 2026.12.2's Lua command runner to pass
@@ -70,6 +73,10 @@ need a usable native executable or a Mise-managed version.
 `runtime-icons.json` contains glyphs verified against Nerd Fonts v3.4.0.
 `runtime-aliases.json` maps Mise and asdf identifiers to canonical names.
 `runtime-discovery.json` defines paths, markers, and version commands.
+The same catalog generates the Zsh runtime probes used by `mise use`.
+They reuse matching system versions and write the exact version into the
+project configuration. Flutter is detected from installed SDK metadata to
+avoid running its bootstrap launcher during completion.
 After editing them, regenerate the artifacts with Python 3.11 or newer:
 
 ```sh
@@ -77,7 +84,7 @@ python3 mise/runtime-prompt/generate.py
 python3 mise/runtime-prompt/generate.py --check
 ```
 
-The packaged TOML and Lua data are used directly at runtime. There is no
+The packaged TOML, Lua, and Zsh data are used directly at runtime. There is no
 Python dependency, external JSON mapping lookup, or global Mise cache toggle.
 The discovery plugin may launch a version probe during Mise evaluation on a
 cache miss. Oh My Posh renders only the resulting string.

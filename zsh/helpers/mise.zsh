@@ -25,7 +25,8 @@ fi
 
 unset mise_asdf_compat_dir mise_legacy_asdf_dir
 
-builtin source "${${(%):-%x}:A:h}/mise-performance.zsh" || return
+typeset -g _DOTSH_MISE_HELPER_DIR=${${(%):-%x}:A:h}
+builtin source "$_DOTSH_MISE_HELPER_DIR/mise-performance.zsh" || return
 
 asdf() {
   command mise --quiet "$@"
@@ -104,29 +105,21 @@ _dotsh_mise_adapt_native_completion() {
 }
 
 _dotsh_mise_runtime_name() {
-  case $1 in
-    core:(python|node|deno|bun|go|rust|ruby|elixir|zig|swift|dotnet|java)) print -r -- "${1#core:}" ;;
-    nodejs) print node ;;
-    golang) print go ;;
-    dotnet-core) print dotnet ;;
-    *) print -r -- "$1" ;;
-  esac
+  print -r -- "${_DOTSH_MISE_RUNTIME_NAMES[$1]:-$1}"
 }
 
 _dotsh_mise_define_runtime_probes() {
   (( $+functions[_dotsh_mise_external_versions] )) && return 0
-  typeset -gA _DOTSH_MISE_RUNTIME_BINS=(
-    python 'python3 python' node node deno deno bun bun go go rust rustc
-    ruby ruby perl perl php php lua lua julia julia dart dart kotlin kotlinc
-    scala scala ghc ghc elixir elixir zig zig crystal crystal haxe haxe
-    swift swift dotnet dotnet clang clang java javac npm:typescript tsc
-  )
+  builtin source "$_DOTSH_MISE_HELPER_DIR/../../mise/runtime-prompt/generated/runtime-probes.zsh" || return
+  typeset -g _DOTSH_MISE_VERSION='[0-9]+(\.[0-9]+){1,3}([+-][A-Za-z0-9][A-Za-z0-9.+-]*)?'
 
   # Called by the Mise completion, with the output of a successful version probe.
   _dotsh_mise_parse_external_versions() {
     emulate -L zsh
     local tool=$1 line value prefix
-    local version_pattern='^v?([0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?)([[:space:]]|$)'
+    local version_pattern="^v?(${_DOTSH_MISE_VERSION})([[:space:]]|$)"
+    local clojure_pattern=':version[[:space:]]+"([^"]+)"'
+    local compiler_pattern="(^|[[:space:]])(${_DOTSH_MISE_VERSION})([[:space:]]|$)"
     local -a match
 
     for line in ${(f)2}; do
@@ -134,7 +127,20 @@ _dotsh_mise_define_runtime_probes() {
       prefix=''
       case $tool in
         python) prefix='Python ' ;;
+        clojure)
+          [[ $line =~ $clojure_pattern ]] || continue
+          value=$match[1]
+          ;;
         deno) prefix='deno ' ;;
+        flutter) prefix='Flutter ' ;;
+        fortran|gfortran|flang|ifx)
+          [[ $line == *Fortran* || $line == *flang* || $line == *ifx* ]] || continue
+          value=${line##* }
+          if [[ ! $value =~ $version_pattern ]]; then
+            [[ $line =~ $compiler_pattern ]] || continue
+            value=$match[2]
+          fi
+          ;;
         go) prefix='go version go' ;;
         rust) prefix='rustc ' ;;
         ruby)
@@ -144,6 +150,7 @@ _dotsh_mise_define_runtime_probes() {
           ;;
         php) prefix='PHP ' ;;
         lua) prefix='Lua ' ;;
+        luajit) prefix='LuaJIT ' ;;
         julia) prefix='julia version ' ;;
         dart) prefix='Dart SDK version: ' ;;
         kotlin)
@@ -156,6 +163,15 @@ _dotsh_mise_define_runtime_probes() {
           ;;
         elixir) prefix='Elixir ' ;;
         crystal) prefix='Crystal ' ;;
+        mojo) value=${line#[mM]ojo } ;;
+        nim) prefix='Nim Compiler Version ' ;;
+        ocaml) value=${line#The OCaml toplevel, version } ;;
+        r)
+          [[ $line == (R|Rscript\ \(R\))\ version\ * ]] || continue
+          value=${line#* version }
+          ;;
+        v) prefix='V ' ;;
+        vala) prefix='Vala ' ;;
         swift)
           [[ $line == *'Swift version '* ]] || continue
           value=${line#*Swift version }
@@ -166,9 +182,13 @@ _dotsh_mise_define_runtime_probes() {
           value=${line#*clang version }
           ;;
         java)
-          [[ $line == 'javac '* ]] || continue
-          value=${line#javac }
-          if [[ $value == 1.8.0_<-> ]]; then
+          case $line in
+            (java|openjdk)' version "'*) value=${${line#*'"'}%%'"'*} ;;
+            (java|javac|openjdk)' '*) value=${line#* } ;;
+            *) continue ;;
+          esac
+          if [[ $value == 1.8.0_<->* ]]; then
+            value=${value%%[^0-9_.]*}
             value=8.0.${value#1.8.0_}
           fi
           ;;
@@ -177,8 +197,12 @@ _dotsh_mise_define_runtime_probes() {
 
       [[ $value == "$prefix"* ]] || continue
       value=${value#"$prefix"}
-      [[ $value =~ $version_pattern ]] && print -r -- "$match[1]"
+      if [[ $value =~ $version_pattern ]]; then
+        print -r -- "$match[1]"
+        return 0
+      fi
     done
+    return 1
   }
 
   _dotsh_mise_external_versions() {
@@ -187,20 +211,16 @@ _dotsh_mise_define_runtime_probes() {
     local -i check_only=0
     [[ ${2:-} == --check ]] && check_only=1
 
-    local -a bins=(${=_DOTSH_MISE_RUNTIME_BINS[$tool]}) probe=(--version)
-    (( $#bins )) || return $check_only
+    local -a bins=(${=_DOTSH_MISE_RUNTIME_BINS[$tool]}) probe=(${=_DOTSH_MISE_RUNTIME_ARGS[$tool]})
+    (( $#bins )) || return 1
     case $tool in
       python) probe=(-E -S --version) ;;
-      go) probe=(version) ;;
       perl) probe=(-e 'print "$^V\n"') ;;
-      lua) probe=(-v) ;;
-      kotlin|scala|java) probe=(-version) ;;
-      ghc) probe=(--numeric-version) ;;
-      dotnet) probe=(--version) ;;
+      java) probe=(-version) ;;
     esac
 
     local -a homebrew_prefixes
-    local -aU bin_dirs=(/usr/bin /bin)
+    local -aU bin_dirs=(/usr/bin /bin "$HOME/.local/bin" "$HOME/bin")
     case $OSTYPE in
       darwin*)
         if [[ $CPUTYPE == arm64 || $CPUTYPE == aarch64 ]]; then
@@ -211,17 +231,6 @@ _dotsh_mise_define_runtime_probes() {
         bin_dirs+=(${^homebrew_prefixes}/bin /opt/local/bin)
         ;;
       linux*)
-        local os_release=/etc/os-release key value
-        local -a distribution_ids
-        [[ -r $os_release ]] || os_release=/usr/lib/os-release
-        [[ -r $os_release ]] || return $check_only
-        while IFS='=' read -r key value; do
-          case $key in
-            ID|ID_LIKE) distribution_ids+=(${=${(Q)value}}) ;;
-          esac
-        done < "$os_release"
-        (( ${distribution_ids[(I)debian]} || ${distribution_ids[(I)ubuntu]} )) || return $check_only
-
         homebrew_prefixes=(/home/linuxbrew/.linuxbrew)
         bin_dirs+=(/usr/local/bin ${^homebrew_prefixes}/bin)
         ;;
@@ -242,6 +251,12 @@ _dotsh_mise_define_runtime_probes() {
         bin_dirs+=("$prefix/opt/openjdk/libexec/openjdk.jdk/Contents/Home/bin"
           "$prefix/opt/openjdk"@*/libexec/openjdk.jdk/Contents/Home/bin(N-/))
       fi
+      case $tool in
+        fortran|gfortran) bin_dirs+=("$prefix/opt/gcc/bin" "$prefix/opt/gcc"@*/bin(N-/)) ;;
+      esac
+      case $tool in
+        fortran|flang) bin_dirs+=("$prefix/opt/llvm/bin" "$prefix/opt/llvm"@*/bin(N-/)) ;;
+      esac
     done
 
     case $tool in
@@ -278,7 +293,36 @@ _dotsh_mise_define_runtime_probes() {
     )
     managed_dirs=("${(@)managed_dirs:A}")
 
-    local dir executable real_file root output version
+    local dir executable real_file root output version project_dir=$PWD project_root=''
+    while [[ $project_dir != / && $project_dir != ${HOME:A} ]]; do
+      if [[ -e $project_dir/.git ]]; then
+        project_root=$project_dir
+        break
+      fi
+      if [[ -z $project_root && ( -f $project_dir/mise.toml || -f $project_dir/.mise.toml ||
+        -f $project_dir/.tool-versions ) ]]; then
+        project_root=$project_dir
+      fi
+      project_dir=${project_dir:h}
+    done
+    if [[ -z $project_root && $PWD != / && $PWD != ${HOME:A} ]]; then
+      project_root=$PWD
+    fi
+    if [[ -n $project_root ]]; then
+      project_root=${project_root:A}
+    fi
+
+    for dir in "${path[@]}"; do
+      [[ $dir == /* && -d $dir ]] || continue
+      dir=${dir:A}
+      [[ -z $project_root || ( $dir != "$project_root" && $dir != "$project_root"/* ) ]] || continue
+      [[ $dir != */shims && $dir != */shims/* && $dir != */.venv/* && $dir != */node_modules/* ]] || continue
+      for root in "${managed_dirs[@]}"; do
+        [[ $dir == "$root" || $dir == "$root"/* ]] && continue 2
+      done
+      bin_dirs+=("$dir")
+    done
+
     local -a candidates
     local -A probed
     local probe_path=${(j.:.)bin_dirs}
@@ -289,12 +333,17 @@ _dotsh_mise_define_runtime_probes() {
         python) candidates+=("$dir"/python3.<->(N)) ;;
         clang) candidates+=("$dir"/clang-<->(N) "$dir"/clang-mp-<->(N)) ;;
         lua) candidates+=("$dir"/lua<->.<->(N)) ;;
+        fortran|gfortran) candidates+=("$dir"/gfortran-<->(N)) ;;
         php|ruby) candidates+=("$dir/$tool"<->.<->(N) "$dir/$tool"<->(N)) ;;
+      esac
+      case $tool in
+        fortran|flang) candidates+=("$dir"/flang-new "$dir"/flang-<->(N) "$dir"/flang-new-<->(N)) ;;
       esac
 
       for executable in "${candidates[@]}"; do
         [[ -f $executable && -x $executable ]] || continue
         real_file=${executable:A}
+        [[ -z $project_root || $real_file != "$project_root"/* ]] || continue
         if [[ $OSTYPE == darwin* && ( ${real_file:h} == /usr/bin || ${real_file:h} == /bin ) ]]; then
           case $tool in
             java|clang) continue ;; # JDK launcher or Apple Clang.
@@ -309,12 +358,30 @@ _dotsh_mise_define_runtime_probes() {
           esac
         fi
 
-        [[ $real_file != */shims/* && $real_file != */.venv/* &&
+        [[ $real_file != */shims/* && $real_file != */.venv/* && $real_file != */node_modules/* &&
           $real_file != *$'\t'* && $real_file != *$'\n'* &&
           ! $real_file -ef ${commands[mise]:-/dev/null} ]] || continue
         for root in "${managed_dirs[@]}"; do
           [[ $real_file == "$root"/* ]] && continue 2
         done
+        if [[ $tool == rust && ( $executable -ef ${executable:h}/rustup || $real_file:t == rustup ) ]]; then
+          continue
+        fi
+        if [[ $tool == flutter ]]; then
+          # The Flutter launcher can download artifacts even with --version.
+          local flutter_version='' flutter_metadata="${real_file:h}/cache/flutter.version.json"
+          local flutter_pattern='"frameworkVersion"[[:space:]]*:[[:space:]]*"([^"]+)"'
+          local -a match
+          if [[ -r $flutter_metadata && $(<"$flutter_metadata") =~ $flutter_pattern ]]; then
+            flutter_version=$match[1]
+          elif [[ -r ${real_file:h:h}/version ]]; then
+            flutter_version=$(<"${real_file:h:h}/version")
+          fi
+          version=$(_dotsh_mise_parse_external_versions flutter "Flutter $flutter_version") || continue
+          (( check_only )) && return 0
+          print -r -- "$version"$'\t'"$executable"
+          continue
+        fi
         (( check_only )) && return 0
         (( ! ${+probed[$real_file]} )) || continue
         probed[$real_file]=1
@@ -338,7 +405,7 @@ _dotsh_mise_define_runtime_probes() {
 _dotsh_mise_init_completion() {
   emulate -L zsh
   (( $+functions[compdef] )) || return 0
-  _dotsh_mise_define_runtime_probes
+  _dotsh_mise_define_runtime_probes || return
   [[ $functions[_mise] == $functions[_dotsh_mise_completion] ]] && return 0
 
   local mise_command=${_DOTSH_MISE_COMMAND:-mise}
@@ -394,9 +461,9 @@ _dotsh_mise_native_completion() {
 }
 
 _dotsh_mise_completion() {
-  if [[ $words[2] == use ]]; then
+  if [[ $words[2] == (use|u) ]]; then
     local idx=3
-    [[ $words[3] == -g ]] && idx=4
+    [[ $words[3] == (-g|--global|--pin) ]] && idx=4
 
     if [[ ${words[$idx]} == *@* ]]; then
       local runtime=${words[$idx]%%@*} version executable
@@ -432,10 +499,14 @@ _dotsh_mise_completion() {
     fi
 
     local tool_prefix=${words[$idx]} tool
-    local -aU available_tools
+    local -aU available_tools candidates
     available_tools=(${(f)"$(MISE_OFFLINE=1 command mise ls --installed --quiet |
       awk -v prefix="$tool_prefix" 'NF >= 2 && $2 != "system" && index($1, prefix) == 1 {print $1}')"})
-    for tool in "${(@k)_DOTSH_MISE_RUNTIME_BINS}"; do
+    candidates=("${(@k)_DOTSH_MISE_RUNTIME_BINS}")
+    if [[ -n $tool_prefix ]]; then
+      candidates+=("${(@k)_DOTSH_MISE_RUNTIME_NAMES}")
+    fi
+    for tool in "${candidates[@]}"; do
       [[ $tool == "$tool_prefix"* ]] || continue
       (( ${available_tools[(Ie)$tool]} )) && continue
       if _dotsh_mise_external_versions "$tool" --check; then
@@ -514,15 +585,31 @@ _dotsh_mise_use_file() {
 _dotsh_mise_system_bin() (
   local runtime=$1 version=$2 executable=$3 real=${3:A}
   local member source checksum bin
-  local -a names=(${=_DOTSH_MISE_RUNTIME_BINS[$runtime]}) companions
+  local -a candidates=(${=_DOTSH_MISE_RUNTIME_BINS[$runtime]}) companions
+  local -aU names
+  names=("$candidates[1]")
   case $runtime in
-    python) companions=(pip pip3) ;;
-    node) companions=(npm npx corepack) ;;
+    python) names=("${candidates[@]}"); companions=(pip pip3) ;;
+    node) names=("${candidates[@]}"); companions=(npm npx corepack) ;;
     bun) companions=(bunx) ;;
     go) companions=(gofmt) ;;
     rust) companions=(cargo rustdoc rustfmt cargo-fmt cargo-clippy clippy-driver) ;;
     ruby) companions=(gem irb rdoc ri bundle bundler) ;;
-    java) companions=(java jar javadoc jshell jlink jmod keytool) ;;
+    java)
+      names=("${executable:t}")
+      companions=(java javac jar javadoc jshell jlink jmod keytool)
+      ;;
+    fortran)
+      names=("${executable:t}")
+      case ${executable:t} in
+        gfortran-*) names+=(gfortran) ;;
+        flang-*) names+=(flang) ;;
+      esac
+      ;;
+    r)
+      names=("${executable:t}")
+      companions=(R Rscript)
+      ;;
     clang) companions=(clang++) ;;
     elixir) companions=(elixirc iex mix) ;;
     ghc) companions=(ghci ghc-pkg runghc runhaskell) ;;
@@ -554,8 +641,14 @@ _dotsh_mise_system_bin() (
 _dotsh_mise_write_system_use() (
   local file=${1:A} runtime=$2 version=$3 bin=$4
   local marker="DOTSH_MISE_SYSTEM_${${(U)runtime}//:/_}" work draft old_bin placeholder directive
-  local tool_key="tools.\"$runtime\"" lazy_bin="_dotsh_system_${runtime//:/_}"
+  local tool_key="tools.\"$runtime\"" alias_key="tool_alias.\"$runtime\"" lazy_bin="_dotsh_system_${runtime//:/_}"
   local -x MISE_OFFLINE=1 MISE_AUTO_INSTALL=false
+  local -i needs_backend=0
+  if [[ -n $bin && $runtime != *:* ]] &&
+     ! command mise --no-config registry "$runtime" >/dev/null 2>&1 &&
+     ! MISE_NO_ENV=1 command mise --cd "${file:h}" tool --backend "$runtime" >/dev/null 2>&1; then
+    needs_backend=1
+  fi
   local -a config_set
   command mkdir -p -- "${file:h}" || return
   local lock="$file.dotsh-mise-lock"
@@ -574,7 +667,7 @@ _dotsh_mise_write_system_use() (
   cd / || return
   local -x MISE_STATE_DIR="$work/state" MISE_TRUSTED_CONFIG_PATHS="$work"
   config_set=(mise config set --file "$draft")
-  old_bin=$(command mise config get --file "$draft" "env.$marker" 2>/dev/null)
+  old_bin=$(command mise config get --file "$draft" "env.$marker" 2>/dev/null) || old_bin=''
   placeholder="__${marker}_PATH__"
   # Resolve after Mise loads tools so an explicit managed version can override
   # this default in a child project or a mise exec invocation.
@@ -591,6 +684,15 @@ _dotsh_mise_write_system_use() (
       DOTSH_FROM="\"$placeholder\"" DOTSH_TO="$directive" /usr/bin/perl -pi -e \
         's/\Q$ENV{DOTSH_FROM}\E/$ENV{DOTSH_TO}/g' "$draft" || return
     fi
+    if (( needs_backend )) &&
+       ! command mise config get --file "$draft" "$alias_key.backend" >/dev/null 2>&1; then
+      local backend
+      backend=$(command mise config get --file "$draft" "$alias_key" 2>/dev/null) || backend=''
+      if [[ $backend != [a-z]*:* || $backend == *[[:space:]]* ]]; then
+        command "${config_set[@]}" --type string "$alias_key.backend" "asdf:$runtime" || return
+        command "${config_set[@]}" --type string "env.${marker}_BACKEND" "asdf:$runtime" || return
+      fi
+    fi
     command "${config_set[@]}" --type string "env.$marker" "$bin" || return
     command "${config_set[@]}" --type string "env.${marker}_VERSION" "$version" || return
     command "${config_set[@]}" --type string "$tool_key.version" "$version" || return
@@ -603,7 +705,7 @@ _dotsh_mise_write_system_use() (
     DOTSH_FROM="$directive" DOTSH_TO="\"$placeholder\"" /usr/bin/perl -pi -e \
       's/\Q$ENV{DOTSH_FROM}\E/$ENV{DOTSH_TO}/g' "$draft" || return
     local path_config
-    path_config=$(command mise config get --file "$draft" env._.path 2>/dev/null)
+    path_config=$(command mise config get --file "$draft" env._.path 2>/dev/null) || path_config=''
     if [[ $path_config == *"env.${marker}_VERSION"* ]]; then
       print -ru2 -- "mise: cannot remove the edited system PATH entry for $runtime"
       return 1
@@ -611,7 +713,12 @@ _dotsh_mise_write_system_use() (
     command "${config_set[@]}" --remove env._.path "$placeholder" || return
     command "${config_set[@]}" --remove --type list "$tool_key.lazy_bins" "$lazy_bin" || return
     command "${config_set[@]}" --remove --type bool "$tool_key.lazy" true || return
-    command mise unset --file "$draft" "$marker" "${marker}_VERSION" || return
+    local owned_backend
+    owned_backend=$(command mise config get --file "$draft" "env.${marker}_BACKEND" 2>/dev/null) || owned_backend=''
+    if [[ -n $owned_backend ]]; then
+      command "${config_set[@]}" --remove --type string "$alias_key.backend" "$owned_backend" || return
+    fi
+    command mise unset --file "$draft" "$marker" "${marker}_VERSION" "${marker}_BACKEND" || return
   fi
   if [[ -f $work/original.toml ]]; then
     command cmp -s -- "$work/original.toml" "$file" || return
@@ -645,20 +752,30 @@ mise () {
         *) specs+=("$arg") ;;
       esac
     done
-    local runtime requested selected executable bin file probe_version probe_executable active_executable marker
+    local runtime probe_runtime requested selected executable bin file probe_version probe_executable active_executable marker
+    local MATCH MBEGIN MEND
+    local -a match
     if (( simple && $#specs == 1 )) && [[ $specs[1] == [a-zA-Z0-9]* ]]; then
       runtime_spec=$specs[1]
-      runtime=$(_dotsh_mise_runtime_name "${runtime_spec%%@*}")
-      _dotsh_mise_define_runtime_probes
-      if (( ${+_DOTSH_MISE_RUNTIME_BINS[$runtime]} )); then
+      _dotsh_mise_define_runtime_probes || return
+      probe_runtime=$(_dotsh_mise_runtime_name "${runtime_spec%%@*}")
+      runtime=$probe_runtime
+      case $probe_runtime in gfortran|flang|ifx) runtime=fortran ;; esac
+      if (( ${+_DOTSH_MISE_RUNTIME_BINS[$probe_runtime]} )); then
         if [[ -n $explicit_file && -d $explicit_file ]]; then
           file=$(cd -- "$explicit_file" && _dotsh_mise_use_file '') || return
         else
           file=${explicit_file:-$(_dotsh_mise_use_file "$global_flag")}
         fi
         requested=${runtime_spec#*@}
-        if [[ $requested == "$runtime_spec" || $requested == <->.<->.<->(|.<->) ]]; then
-          active_executable=$(whence -p "${${=_DOTSH_MISE_RUNTIME_BINS[$runtime]}[1]}")
+        local exact_pattern="^v?(${_DOTSH_MISE_VERSION})$"
+        if [[ $requested == "$runtime_spec" || $requested =~ $exact_pattern ]]; then
+          if [[ $requested == "$runtime_spec" ]]; then
+            local -a probe_bins=(${=_DOTSH_MISE_RUNTIME_BINS[$probe_runtime]})
+            active_executable=$(whence -p "$probe_bins[1]") || active_executable=''
+          else
+            requested=$match[1]
+          fi
           while IFS=$'\t' read -r probe_version probe_executable; do
             [[ -n $probe_executable ]] || continue
             if [[ $requested == "$probe_version" ]]; then
@@ -670,7 +787,7 @@ mise () {
               selected=$probe_version executable=$probe_executable
             fi
             [[ $probe_executable -ef $active_executable ]] && break
-          done < <(_dotsh_mise_external_versions "$runtime")
+          done < <(_dotsh_mise_external_versions "$probe_runtime")
         fi
       fi
     fi

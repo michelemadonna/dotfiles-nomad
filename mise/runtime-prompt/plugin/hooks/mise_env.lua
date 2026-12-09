@@ -55,12 +55,33 @@ local function is_config_file(path)
     return ok and exists and not stat(path .. "/")
 end
 
-local function find_project(cwd, home)
+local function find_project(cwd, home, environments)
+    local names = {"mise.toml", ".mise.toml", ".tool-versions", "mise.local.toml", ".mise.local.toml",
+        ".config/mise.toml", ".config/mise/config.toml", ".mise/config.toml"}
+    for _, env in ipairs(environments) do
+        names[#names + 1] = "mise." .. env .. ".toml"
+        names[#names + 1] = ".mise." .. env .. ".toml"
+    end
     local home_path = normalized(home)
     while absolute(cwd) and normalized(cwd) ~= home_path do
-        if is_config_file(file.join_path(cwd, "mise.toml"))
-            or is_config_file(file.join_path(cwd, ".tool-versions")) then
-            return cwd
+        for _, name in ipairs(names) do
+            if is_config_file(file.join_path(cwd, name)) then return cwd end
+        end
+        for _, name in ipairs({".mise/conf.d", ".config/mise/conf.d"}) do
+            local directory = file.join_path(cwd, name)
+            local info = stat(directory)
+            if info and (info.is_dir or info.is_symlink) then
+                local ok, entries = pcall(file.list, directory)
+                if ok then
+                    for _, entry in ipairs(entries) do
+                        local basename = entry:match("[^/\\]+$")
+                        if basename and basename:match("%.toml$")
+                            and is_config_file(file.join_path(directory, basename)) then
+                            return cwd
+                        end
+                    end
+                end
+            end
         end
         cwd = parent(cwd)
     end
@@ -252,6 +273,52 @@ local function get_version(identifier, entry, root, trusted, home, directories, 
     end
 end
 
+local function declared_tools(mise, cwd, project_flag, environments)
+    if type(mise) ~= "string" or not absolute(mise) then return {} end
+    -- Skip env evaluation so the subprocess cannot re-enter this hook.
+    local ok, output = pcall(cmd.exec, "--json", {
+        shell = {mise, "ls", "--current", project_flag},
+        cwd = cwd,
+        timeout = 0.250,
+        env = {MISE_NO_ENV = "1", MISE_NO_HOOKS = "1", MISE_OFFLINE = "1",
+            MISE_AUTO_INSTALL = "0", MISE_ENV = table.concat(environments, ",")},
+    })
+    if not ok then return {} end
+    local decoded, tools = pcall(json.decode, output)
+    if not decoded or type(tools) ~= "table" then return {} end
+
+    local declared = {}
+    for name, versions in pairs(tools) do
+        local identifier = catalog.aliases[name] or name
+        if identifier:match("^[%w_@:+./%-]+$") then
+            for _, row in ipairs(versions) do
+                if row.source and row.source.type == "mise.toml" then
+                    local version = (not row.installed and row.requested_version) or row.version
+                    if version and version:match("^path:") then version = "path" end
+                    if version and version:match("^[%w_+.:/@#%-]+$") then
+                        declared[identifier] = declared[identifier] or {}
+                        table.insert(declared[identifier], version)
+                    end
+                end
+            end
+        end
+    end
+    return declared
+end
+
+local function append_declared(output, declared, discovered)
+    local identifiers = {}
+    for identifier in pairs(declared) do identifiers[#identifiers + 1] = identifier end
+    table.sort(identifiers)
+    for _, identifier in ipairs(identifiers) do
+        for _, version in ipairs(declared[identifier]) do
+            if version ~= "system" or not discovered[identifier] then
+                output[#output + 1] = identifier .. "=" .. version
+            end
+        end
+    end
+end
+
 function PLUGIN:MiseEnv(ctx)
     local home = os.getenv("HOME") or os.getenv("USERPROFILE") or ctx.config_root
     local safe = (os.getenv("MISE_SAFE") or ""):lower()
@@ -264,17 +331,31 @@ function PLUGIN:MiseEnv(ctx)
         return {}
     end
     local cwd = payload[1]
-    local project_dir = find_project(cwd, home)
+    local environments = type(payload[5]) == "table" and payload[5] or {}
+    local project_dir = find_project(cwd, home, environments)
     if not project_dir then return {} end
-    if ctx.options.probe == false then
-        return {{ key = "DOTSH_RUNTIMES", value = transport }}
-    end
     local managed, system, trusted = {}, {}, {}
     for _, name in ipairs(payload[2]) do
         if type(name) == "string" then managed[catalog.aliases[name] or name] = true end
     end
     for _, name in ipairs(payload[3]) do
         if type(name) == "string" then system[catalog.aliases[name] or name] = true end
+    end
+    local probe_enabled = ctx.options.probe ~= false
+    local declared = declared_tools(payload[4], cwd, probe_enabled and "--no-global" or "--local", environments)
+    if not probe_enabled then
+        local output = {}
+        append_declared(output, declared, {})
+        return {{ key = "DOTSH_RUNTIMES", value = transport .. table.concat(output, "|") }}
+    end
+    for identifier, versions in pairs(declared) do
+        for _, version in ipairs(versions) do
+            if version == "system" then
+                system[identifier] = true
+            else
+                managed[identifier] = true
+            end
+        end
     end
 
     local project_root = os.getenv("MISE_PROJECT_ROOT")
@@ -333,14 +414,19 @@ function PLUGIN:MiseEnv(ctx)
         end
     end
 
+    local discovered = {}
     for _, identifier in ipairs(identifiers) do
         local entry = discovery[identifier]
         local root = marker_roots[identifier]
         if not managed[identifier] and (system[identifier] or root) then
             local version = get_version(identifier, entry, root, trusted, home, paths, managed_roots, watched)
-            if version then output[#output + 1] = identifier .. "=" .. version end
+            if version then
+                output[#output + 1] = identifier .. "=" .. version
+                discovered[identifier] = true
+            end
         end
     end
+    append_declared(output, declared, discovered)
     local watch_files = {}
     for path in pairs(watched) do watch_files[#watch_files + 1] = path end
     table.sort(watch_files)

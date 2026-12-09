@@ -20,7 +20,7 @@ DOTSH_RUNTIMES = { tools = true, value = '''
         {%- endif -%}
     {%- endfor -%}
 {%- endfor -%}
-dotsh-context-v3:{{ [cwd, managed, system] | json_encode }}''' }
+dotsh-context-v3:{{ [cwd, managed, system, mise_bin, mise_env | default(value=[])] | json_encode }}''' }
 
 [[env]]
 _.dotsh-runtime-discovery = { tools = true, probe = false }
@@ -38,7 +38,6 @@ DOTSH_RUNTIMES = { tools = true, value = '''
 {%- set seen = [] -%}
 {%- set rendered = [] -%}
 {%- for identifier in identifiers -%}
-    {%- set_global has_managed_version = false -%}
     {%- for name in candidates[identifier] -%}
         {%- if tools[name] is defined -%}
             {%- set selected = tools[name] -%}
@@ -54,23 +53,27 @@ DOTSH_RUNTIMES = { tools = true, value = '''
                         {%- set_global seen = [...seen, key] -%}
                         {%- set_global rendered = [...rendered, icons[identifier] ~ " " ~ entry.version] -%}
                     {%- endif -%}
-                    {%- set_global has_managed_version = true -%}
                 {%- endif -%}
             {%- endfor -%}
         {%- endif -%}
     {%- endfor -%}
-    {%- if not has_managed_version -%}
-        {%- set prefix = identifier ~ "=" -%}
-        {%- set prefix_length = prefix | length -%}
-        {%- for row in external_rows -%}
-            {%- if row[0:prefix_length] == prefix -%}
-                {%- set version = row | trim_start(pat=prefix) -%}
-                {%- if version != "" and row not in seen -%}
-                    {%- set_global seen = [...seen, row] -%}
-                    {%- set_global rendered = [...rendered, icons[identifier] ~ " " ~ version] -%}
-                {%- endif -%}
+    {%- set prefix = identifier ~ "=" -%}
+    {%- set prefix_length = prefix | length -%}
+    {%- for row in external_rows -%}
+        {%- if row[0:prefix_length] == prefix -%}
+            {%- set version = row | trim_start(pat=prefix) -%}
+            {%- if version != "" and row not in seen -%}
+                {%- set_global seen = [...seen, row] -%}
+                {%- set_global rendered = [...rendered, icons[identifier] ~ " " ~ version] -%}
             {%- endif -%}
-        {%- endfor -%}
+        {%- endif -%}
+    {%- endfor -%}
+{%- endfor -%}
+{%- for row in external_rows -%}
+    {%- set fields = row | split(pat="=") -%}
+    {%- if fields | length == 2 and fields[0] not in identifiers and row not in seen -%}
+        {%- set_global seen = [...seen, row] -%}
+        {%- set_global rendered = [...rendered, fields[0] ~ " " ~ fields[1]] -%}
     {%- endif -%}
 {%- endfor -%}
 {{- rendered | join(sep="  ") -}}
