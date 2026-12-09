@@ -224,9 +224,18 @@ output = "ansi"
 fallback = "native"
 
 [preview.image]
-backend = "command"
-command = ["chafa", "--format=symbols", "--animate=off", "--size={width}x{height}", "--", "{file}"]
-output = "ansi"
+backend = "shell"
+interpreter = "sh"
+script = '''
+set --
+if [ "${LIG_PREVIEW_FORCE_SYMBOLS:-0}" = 1 ] || [ -n "${TMUX:-}${STY:-}" ]; then
+    set -- --format=symbols
+else
+    case "${TERM:-}" in tmux*|screen*) set -- --format=symbols ;; esac
+fi
+exec chafa "$@" --probe=off --animate=off --size="${LIG_PREVIEW_WIDTH}x${LIG_PREVIEW_HEIGHT}" --view-size="${LIG_PREVIEW_WIDTH}x${LIG_PREVIEW_HEIGHT}" --margin-bottom=0 --margin-right=0 --relative=off -- "$LIG_PREVIEW_FILE"
+'''
+output = "graphics"
 fallback = "native"
 
 [preview.media]
@@ -255,28 +264,6 @@ exec file -- "$LIG_PREVIEW_FILE"
 max_lines = 300
 output = "plain"
 fallback = "native"
-
-# [colors] changes any of the theme's: "#rrggbb", a 256-color number, or "default".
-# [colors]
-# bg = "#1e1e2e"
-# fg = "#cdd6f4"
-# selected_bg = "#45475a"
-# selected_fg = "#ffffff"
-# description_fg = "244"
-# selected_description_fg = "250"
-# match_fg = "214"
-# border_fg = "240"
-# border_bg = "default"
-# scrollbar_fg = "238"
-# scrollbar_thumb = "244"
-# info_fg = "244"
-
-# [icons] by name (`lig icons` lists them), by extension ("*.rs") or file name: a glyph,
-# a color, or both.
-# [icons]
-# folder = "📁"
-# git-branch = { color = "208" }
-# "*.rs" = { glyph = "🦀", color = "#dea584" }
 
 
 ## Git diff in Lig. With previews enabled and delta on PATH, Alt+Z can use
