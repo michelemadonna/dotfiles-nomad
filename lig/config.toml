@@ -190,80 +190,72 @@ page_down = "page-down"
 
 
 # External preview tools. Enable previews in the [preview] section to show them.
-# Each provider uses the configured tool when it is available and lets Lig use
-# its built-in renderer if the command fails.
+# Preview contents come from the configured external tools.
+[preview.git]
+backend = "shell"
+interpreter = "sh"
+script = '''
+set -- git --no-pager --literal-pathspecs diff --no-ext-diff --no-textconv --color=always; if [ "$LIG_PREVIEW_GIT_MODE" = staged ]; then set -- "$@" --cached; fi
+if [ "$LIG_PREVIEW_GIT_MODE" = add ] && { [ -f "$LIG_PREVIEW_FILE" ] || [ -L "$LIG_PREVIEW_FILE" ]; }; then
+    git --literal-pathspecs ls-files --error-unmatch -- "$LIG_PREVIEW_FILE" >/dev/null 2>&1
+    if [ "$?" = 1 ]; then "$@" --no-index -- /dev/null "$LIG_PREVIEW_FILE"; [ "$?" -le 1 ]; exit; fi
+fi; exec "$@" -- "$LIG_PREVIEW_FILE"
+'''
+formatter = ["delta", "--paging=never", "--width={width}"]
+
 [preview.directory]
 backend = "shell"
 interpreter = "sh"
 script = '''
-if command -v eza >/dev/null 2>&1; then
-    exec eza --color=always --icons=always --group-directories-first --git --git-ignore --tree --level=3 -a -- "$LIG_PREVIEW_FILE"
-elif command -v tree >/dev/null 2>&1; then
-    exec tree -a -C -L 3 --gitignore -- "$LIG_PREVIEW_FILE"
-else
-    exec ls -la -- "$LIG_PREVIEW_FILE"
-fi
+if command -v eza >/dev/null 2>&1; then exec eza --color=always --icons=always --group-directories-first --git --git-ignore --tree --level=3 -a -- "$LIG_PREVIEW_FILE"
+elif command -v tree >/dev/null 2>&1; then exec tree -a -C -L 3 --gitignore -- "$LIG_PREVIEW_FILE"
+else exec ls -la -- "$LIG_PREVIEW_FILE"; fi
 '''
 output = "ansi"
-fallback = "native"
 
 [preview.text]
 backend = "shell"
 interpreter = "sh"
 script = '''
-if command -v bat >/dev/null 2>&1; then
-    exec bat --color=always --style=numbers --paging=never --line-range=:500 -- "$LIG_PREVIEW_FILE"
-elif command -v batcat >/dev/null 2>&1; then
-    exec batcat --color=always --style=numbers --paging=never --line-range=:500 -- "$LIG_PREVIEW_FILE"
-else
-    exec sed -n '1,500p' "$LIG_PREVIEW_FILE"
-fi
+if command -v bat >/dev/null 2>&1; then exec bat --color=always --style=numbers --paging=never --line-range=:500 -- "$LIG_PREVIEW_FILE"
+elif command -v batcat >/dev/null 2>&1; then exec batcat --color=always --style=numbers --paging=never --line-range=:500 -- "$LIG_PREVIEW_FILE"
+else exec sed -n '1,500p' "$LIG_PREVIEW_FILE"; fi
 '''
 max_lines = 500
 output = "ansi"
-fallback = "native"
 
 [preview.image]
 backend = "shell"
 interpreter = "sh"
 script = '''
 set --
-if [ "${LIG_PREVIEW_FORCE_SYMBOLS:-0}" = 1 ] || [ -n "${TMUX:-}${STY:-}" ]; then
-    set -- --format=symbols
-else
-    case "${TERM:-}" in tmux*|screen*) set -- --format=symbols ;; esac
-fi
+if [ "${LIG_PREVIEW_FORCE_SYMBOLS:-0}" = 1 ] || [ -n "${TMUX:-}${STY:-}" ]; then set -- --format=symbols; fi
+case "${TERM:-}" in tmux*|screen*) set -- --format=symbols ;; esac
 exec chafa "$@" --probe=off --animate=off --size="${LIG_PREVIEW_WIDTH}x${LIG_PREVIEW_HEIGHT}" --view-size="${LIG_PREVIEW_WIDTH}x${LIG_PREVIEW_HEIGHT}" --margin-bottom=0 --margin-right=0 --relative=off -- "$LIG_PREVIEW_FILE"
 '''
 output = "graphics"
-fallback = "native"
 
 [preview.media]
 backend = "shell"
 interpreter = "sh"
 script = '''
-if command -v mediainfo >/dev/null 2>&1; then
-    exec mediainfo -- "$LIG_PREVIEW_FILE"
-fi
+if command -v mediainfo >/dev/null 2>&1; then exec mediainfo -- "$LIG_PREVIEW_FILE"; fi
 exec file -- "$LIG_PREVIEW_FILE"
 '''
 output = "plain"
-fallback = "native"
 
 [preview.archive]
 backend = "shell"
 interpreter = "sh"
 script = '''
-if command -v 7zz >/dev/null 2>&1; then
-    exec 7zz l -ba -bd -p- -- "$LIG_PREVIEW_FILE"
-elif command -v 7z >/dev/null 2>&1; then
-    exec 7z l -ba -bd -p- -- "$LIG_PREVIEW_FILE"
-fi
-exec file -- "$LIG_PREVIEW_FILE"
+if command -v 7zz >/dev/null 2>&1; then tool=7zz; elif command -v 7z >/dev/null 2>&1; then tool=7z; else exit 1; fi
+info=$("$tool" l -bd -p- -- "$LIG_PREVIEW_FILE") || exit 1
+printf '%s\n' "$info" | while IFS= read -r line; do
+    case "$line" in 'Path = '*) show=1; path=${line#Path = }; printf 'Path = %s\n' "${path##*/}"; continue;; esac; [ "${show:-0}" = 1 ] && printf '%s\n' "$line"
+done
 '''
 max_lines = 300
 output = "plain"
-fallback = "native"
 
 
 ## Git diff in Lig. With previews enabled and delta on PATH, Alt+Z can use
