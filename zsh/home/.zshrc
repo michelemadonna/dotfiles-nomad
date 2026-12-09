@@ -1,3 +1,9 @@
+
+# Skip initialization for non-interactive shells
+[[ -o interactive ]] || return
+
+builtin source "$DOTFILES_DIR/zsh/home/.agents_profile" || return
+
 if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
   zmodload zsh/zprof
 fi
@@ -338,6 +344,16 @@ fi
 # Some miscellaneous aliases and functions for Zsh.
 alias _dig=dogggo _ping=gping _hex=hexyl _curl=http _ps=procs _top=btop
 alias _ls='command ls' nodejs='node'
+
+codex() {
+    DOTSH_AGENT=1 command codex "$@"
+}
+
+alias codex-economy='codex -c model_reasoning_effort=low'
+alias codex-deep='codex -c model_reasoning_effort=high'
+alias codex-max='codex -c model_reasoning_effort=xhigh'
+alias codex-offsec='codex -c mcp_servers.kali.enabled=true'
+
 (( $+commands[python3] )) && alias python='command python3'
 
 # Disable spelling correction for command names and arguments.

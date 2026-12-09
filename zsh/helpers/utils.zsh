@@ -48,7 +48,7 @@ _zsh_auto_compile() {
 	local zdot="${ZDOTDIR:-$HOME}"
 	local f
 
-	for f in     "$HOME/.zshenv"(.N)     "$zdot"/.{zshrc,zprofile,zlogin}(.N)     "$zdot/.zsh_plugins.zsh"(.N)     "$zdot"/.zcompdump*(^*.zwc)(.N)    "$zdot/../helpers"/*.zsh(.N)  "$zdot/../dotsh.custom.plugins"/*.zsh(.N)  "$cache_dir"/zsh/*(^*.zwc)(.N)     "$cache_dir"/zephyr/*(^*.zwc)(.N); do
+	for f in     "$HOME/.zshenv"(.N)     "$zdot"/.{zshrc,zprofile,zlogin,agents_profile}(.N)     "$zdot/.zsh_plugins.zsh"(.N)     "$zdot"/.zcompdump*(^*.zwc)(.N)    "$zdot/../helpers"/*.zsh(.N)  "$zdot/../dotsh.custom.plugins"/*.zsh(.N)  "$cache_dir"/zsh/*(^*.zwc)(.N)     "$cache_dir"/zephyr/*(^*.zwc)(.N); do
 		if [[ ! -f "${f}.zwc" || "$f" -nt "${f}.zwc" ]]; then
 			zcompile -U "$f" 2>/dev/null
 		fi

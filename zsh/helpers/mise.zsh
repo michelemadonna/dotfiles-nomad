@@ -103,14 +103,18 @@ _dotsh_mise_adapt_native_completion() {
   functions[_mise]=$body
 }
 
-_dotsh_mise_init_completion() {
-  emulate -L zsh
-  (( $+functions[compdef] )) || return 0
-  if (( $+functions[_dotsh_mise_external_versions] )) &&
-     [[ $functions[_mise] == $functions[_dotsh_mise_completion] ]]; then
-    return 0
-  fi
-  # Register the runtime probes when completion is initialized.
+_dotsh_mise_runtime_name() {
+  case $1 in
+    core:(python|node|deno|bun|go|rust|ruby|elixir|zig|swift|dotnet|java)) print -r -- "${1#core:}" ;;
+    nodejs) print node ;;
+    golang) print go ;;
+    dotnet-core) print dotnet ;;
+    *) print -r -- "$1" ;;
+  esac
+}
+
+_dotsh_mise_define_runtime_probes() {
+  (( $+functions[_dotsh_mise_external_versions] )) && return 0
   typeset -gA _DOTSH_MISE_RUNTIME_BINS=(
     python 'python3 python' node node deno deno bun bun go go rust rustc
     ruby ruby perl perl php php lua lua julia julia dart dart kotlin kotlinc
@@ -156,7 +160,6 @@ _dotsh_mise_init_completion() {
           [[ $line == *'Swift version '* ]] || continue
           value=${line#*Swift version }
           ;;
-        dotnet) [[ $line == *' ['*']' ]] || continue ;;
         clang)
           # Apple Clang versions identify Xcode builds, not LLVM releases.
           [[ $line == *'clang version '* && $line != 'Apple clang '* ]] || continue
@@ -180,15 +183,9 @@ _dotsh_mise_init_completion() {
 
   _dotsh_mise_external_versions() {
     emulate -L zsh
-    local tool=$1
+    local tool=$(_dotsh_mise_runtime_name "$1")
     local -i check_only=0
     [[ ${2:-} == --check ]] && check_only=1
-    case $tool in
-      core:(python|node|deno|bun|go|rust|ruby|elixir|zig|swift|dotnet|java)) tool=${tool#core:} ;;
-      nodejs) tool=node ;;
-      golang) tool=go ;;
-      dotnet-core) tool=dotnet ;;
-    esac
 
     local -a bins=(${=_DOTSH_MISE_RUNTIME_BINS[$tool]}) probe=(--version)
     (( $#bins )) || return $check_only
@@ -199,7 +196,7 @@ _dotsh_mise_init_completion() {
       lua) probe=(-v) ;;
       kotlin|scala|java) probe=(-version) ;;
       ghc) probe=(--numeric-version) ;;
-      dotnet) probe=(--list-sdks) ;;
+      dotnet) probe=(--version) ;;
     esac
 
     local -a homebrew_prefixes
@@ -336,6 +333,13 @@ _dotsh_mise_init_completion() {
     done
     return $check_only
   }
+}
+
+_dotsh_mise_init_completion() {
+  emulate -L zsh
+  (( $+functions[compdef] )) || return 0
+  _dotsh_mise_define_runtime_probes
+  [[ $functions[_mise] == $functions[_dotsh_mise_completion] ]] && return 0
 
   local mise_command=${_DOTSH_MISE_COMMAND:-mise}
   local mise_cache_dir=${ZSH_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/zsh}
@@ -405,7 +409,7 @@ _dotsh_mise_completion() {
         awk 'NF >= 2 && $2 != "system" {print $2}')
 
       while IFS=$'\t' read -r version executable; do
-        if (( ! ${+version_sources[$version]} )); then
+        if [[ -z ${version_sources[$version]} ]]; then
           version_sources[$version]=$executable
         fi
       done < <(_dotsh_mise_external_versions "$runtime")
@@ -488,21 +492,206 @@ _dotsh_refresh_mise_asdf_compat() {
   command sh "$DOTFILES_DIR/zsh/helpers/prepare-mise-cache.sh" --asdf-only
 }
 
+_dotsh_mise_use_file() {
+  if [[ $1 == -g || $PWD == $HOME ]]; then
+    print -r -- "${MISE_GLOBAL_CONFIG_FILE:-${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}/config.toml}"
+    return
+  fi
+
+  local dir=$PWD name
+  while [[ $dir != / && $dir != $HOME ]]; do
+    for name in "${MISE_DEFAULT_CONFIG_FILENAME:-mise.toml}" .mise.toml .config/mise.toml .config/mise/config.toml; do
+      if [[ -f $dir/$name ]]; then
+        print -r -- "$dir/$name"
+        return
+      fi
+    done
+    dir=${dir:h}
+  done
+  print -r -- "$PWD/${MISE_DEFAULT_CONFIG_FILENAME:-mise.toml}"
+}
+
+_dotsh_mise_system_bin() (
+  local runtime=$1 version=$2 executable=$3 real=${3:A}
+  local member source checksum bin
+  local -a names=(${=_DOTSH_MISE_RUNTIME_BINS[$runtime]}) companions
+  case $runtime in
+    python) companions=(pip pip3) ;;
+    node) companions=(npm npx corepack) ;;
+    bun) companions=(bunx) ;;
+    go) companions=(gofmt) ;;
+    rust) companions=(cargo rustdoc rustfmt cargo-fmt cargo-clippy clippy-driver) ;;
+    ruby) companions=(gem irb rdoc ri bundle bundler) ;;
+    java) companions=(java jar javadoc jshell jlink jmod keytool) ;;
+    clang) companions=(clang++) ;;
+    elixir) companions=(elixirc iex mix) ;;
+    ghc) companions=(ghci ghc-pkg runghc runhaskell) ;;
+    swift) companions=(swiftc) ;;
+    kotlin) companions=(kotlin) ;;
+    scala) companions=(scalac) ;;
+  esac
+  checksum=$(print -rn -- "$real" | command cksum) || return
+  bin="${XDG_DATA_HOME:-$HOME/.local/share}/dotsh-mise/system/${runtime//:/_}/$version-${checksum%% *}/bin"
+  command mkdir -p -- "$bin" || return
+  for member in "${names[@]}" "${companions[@]}"; do
+    source=$real
+    if (( ! ${names[(Ie)$member]} )); then
+      source="${real:h}/$member"
+      if [[ $runtime == python && ${real:t} == python3.<-> ]]; then
+        source="${real:h}/pip${${real:t}#python}"
+      fi
+      [[ -x $source ]] || continue
+    fi
+    [[ $bin/$member -ef $source ]] ||
+      command ln -s -- "$source" "$bin/$member" ||
+      [[ $bin/$member -ef $source ]] || return 1
+  done
+  print -r -- "$bin"
+)
+
+# Use config-only commands: even a linked core runtime can run its installer
+# when selected through the native `mise use`.
+_dotsh_mise_write_system_use() (
+  local file=${1:A} runtime=$2 version=$3 bin=$4
+  local marker="DOTSH_MISE_SYSTEM_${${(U)runtime}//:/_}" work draft old_bin placeholder directive
+  local tool_key="tools.\"$runtime\"" lazy_bin="_dotsh_system_${runtime//:/_}"
+  local -x MISE_OFFLINE=1 MISE_AUTO_INSTALL=false
+  local -a config_set
+  command mkdir -p -- "${file:h}" || return
+  local lock="$file.dotsh-mise-lock"
+  command mkdir -- "$lock" || return
+  trap 'command rmdir -- "$lock"' EXIT
+  work=$(command mktemp -d "${file:h}/.dotsh-mise.XXXXXXXX") || return
+  trap 'command rm -rf -- "$work"; command rmdir -- "$lock"' EXIT
+  draft=$work/mise.toml
+  if [[ -f $file ]]; then
+    command cp -p -- "$file" "$work/original.toml" || return
+    command cp -p -- "$work/original.toml" "$draft" || return
+  else
+    : > "$draft" || return
+  fi
+  # Leave config discovery in the calling project to the native activation hook.
+  cd / || return
+  local -x MISE_STATE_DIR="$work/state" MISE_TRUSTED_CONFIG_PATHS="$work"
+  config_set=(mise config set --file "$draft")
+  old_bin=$(command mise config get --file "$draft" "env.$marker" 2>/dev/null)
+  placeholder="__${marker}_PATH__"
+  # Resolve after Mise loads tools so an explicit managed version can override
+  # this default in a child project or a mise exec invocation.
+  directive="{ path = \"{% if tools['$runtime'] is undefined or (tools['$runtime'].version is defined and tools['$runtime'].version == env.${marker}_VERSION) %}{{ env.$marker }}{% else %}/dev/null{% endif %}\", tools = true }"
+  if [[ -n $bin ]]; then
+    if [[ -z $old_bin ]]; then
+      if command mise config get --file "$draft" "$tool_key.lazy_bins" >/dev/null 2>&1 ||
+         command mise config get --file "$draft" "$tool_key.lazy" >/dev/null 2>&1; then
+        print -ru2 -- "mise: $runtime already has a custom lazy tool configuration in $file"
+        return 1
+      fi
+      command "${config_set[@]}" --append env._.path "$placeholder" || return
+      # config set can append a string, but cannot append an inline TOML table.
+      DOTSH_FROM="\"$placeholder\"" DOTSH_TO="$directive" /usr/bin/perl -pi -e \
+        's/\Q$ENV{DOTSH_FROM}\E/$ENV{DOTSH_TO}/g' "$draft" || return
+    fi
+    command "${config_set[@]}" --type string "env.$marker" "$bin" || return
+    command "${config_set[@]}" --type string "env.${marker}_VERSION" "$version" || return
+    command "${config_set[@]}" --type string "$tool_key.version" "$version" || return
+    # Keep the version visible without installing it. A nonempty lazy_bins
+    # overrides the registry's bootstrap shims for the real command names.
+    command "${config_set[@]}" --type bool "$tool_key.lazy" true || return
+    command "${config_set[@]}" --type list "$tool_key.lazy_bins" "$lazy_bin" || return
+  else
+    [[ -n $old_bin ]] || return 0
+    DOTSH_FROM="$directive" DOTSH_TO="\"$placeholder\"" /usr/bin/perl -pi -e \
+      's/\Q$ENV{DOTSH_FROM}\E/$ENV{DOTSH_TO}/g' "$draft" || return
+    local path_config
+    path_config=$(command mise config get --file "$draft" env._.path 2>/dev/null)
+    if [[ $path_config == *"env.${marker}_VERSION"* ]]; then
+      print -ru2 -- "mise: cannot remove the edited system PATH entry for $runtime"
+      return 1
+    fi
+    command "${config_set[@]}" --remove env._.path "$placeholder" || return
+    command "${config_set[@]}" --remove --type list "$tool_key.lazy_bins" "$lazy_bin" || return
+    command "${config_set[@]}" --remove --type bool "$tool_key.lazy" true || return
+    command mise unset --file "$draft" "$marker" "${marker}_VERSION" || return
+  fi
+  if [[ -f $work/original.toml ]]; then
+    command cmp -s -- "$work/original.toml" "$file" || return
+  else
+    [[ ! -e $file ]] || return 1
+  fi
+  command mv -f -- "$draft" "$file"
+)
+
 export MISE_QUIET=1
 mise () {
   if [[ "$1" == use || "$1" == u ]]; then
     shift
-    local global_flag=""
-    if [[ "$1" == "-g" ]]; then
-      global_flag="-g"
+    local global_flag runtime_spec explicit_file arg
+    local -a use_args=("$@") specs
+    local -i simple=1
+    while (( $# )); do
+      arg=$1
       shift
+      case $arg in
+        -g|--global) global_flag=-g; explicit_file='' ;;
+        -p|--path)
+          if (( ! $# )); then simple=0; break; fi
+          explicit_file=$1
+          global_flag=''
+          shift
+          ;;
+        --path=*) explicit_file=${arg#*=}; global_flag='' ;;
+        --pin) ;;
+        -*) simple=0; break ;;
+        *) specs+=("$arg") ;;
+      esac
+    done
+    local runtime requested selected executable bin file probe_version probe_executable active_executable marker
+    if (( simple && $#specs == 1 )) && [[ $specs[1] == [a-zA-Z0-9]* ]]; then
+      runtime_spec=$specs[1]
+      runtime=$(_dotsh_mise_runtime_name "${runtime_spec%%@*}")
+      _dotsh_mise_define_runtime_probes
+      if (( ${+_DOTSH_MISE_RUNTIME_BINS[$runtime]} )); then
+        if [[ -n $explicit_file && -d $explicit_file ]]; then
+          file=$(cd -- "$explicit_file" && _dotsh_mise_use_file '') || return
+        else
+          file=${explicit_file:-$(_dotsh_mise_use_file "$global_flag")}
+        fi
+        requested=${runtime_spec#*@}
+        if [[ $requested == "$runtime_spec" || $requested == <->.<->.<->(|.<->) ]]; then
+          active_executable=$(whence -p "${${=_DOTSH_MISE_RUNTIME_BINS[$runtime]}[1]}")
+          while IFS=$'\t' read -r probe_version probe_executable; do
+            [[ -n $probe_executable ]] || continue
+            if [[ $requested == "$probe_version" ]]; then
+              selected=$probe_version executable=$probe_executable
+              break
+            fi
+            [[ $requested == "$runtime_spec" ]] || continue
+            if [[ -z $executable || $probe_executable -ef $active_executable ]]; then
+              selected=$probe_version executable=$probe_executable
+            fi
+            [[ $probe_executable -ef $active_executable ]] && break
+          done < <(_dotsh_mise_external_versions "$runtime")
+        fi
+      fi
     fi
-    local runtime_spec="$1"
-    shift
+    if [[ -n $executable ]]; then
+      if [[ $file != *.toml ]]; then
+        print -ru2 -- "mise: select a TOML config file to reuse the system runtime"
+        return 1
+      fi
+      bin=$(_dotsh_mise_system_bin "$runtime" "$selected" "$executable") || return
+      _dotsh_mise_write_system_use "$file" "$runtime" "$selected" "$bin" || return
+      runtime_spec="$runtime@$selected"
+    else
+      mise_orig use "${use_args[@]}" || return "$?"
+      marker="DOTSH_MISE_SYSTEM_${${(U)runtime}//:/_}"
+      if [[ -n $file && -f $file ]] &&
+         MISE_OFFLINE=1 MISE_AUTO_INSTALL=false command mise config get --file "$file" "env.$marker" >/dev/null 2>&1; then
+        _dotsh_mise_write_system_use "$file" "$runtime" '' '' || return
+      fi
+    fi
 
-    mise_orig use ${global_flag:+"$global_flag"} "$runtime_spec" "$@" || return "$?"
-
-    if [[ -n "$runtime_spec" ]]; then
+    if [[ -n "$runtime_spec" && -z $explicit_file ]]; then
       _mise_runtime_to_asdf "$runtime_spec" "$global_flag"
     fi
     _dotsh_refresh_mise_asdf_compat || return
