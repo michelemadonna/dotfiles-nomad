@@ -26,7 +26,7 @@ if [ -n "${ZSH_VERSION-}" ]; then
   # On Intel Macs, use the package manager selected by the installer. When
   # MacPorts is primary, keep Homebrew isolated for the pkgmng coexistence
   # layer.
-  # --- PATH UNIVERSALE (macOS Intel/Apple Silicon, MacPorts/Homebrew, Linux) ---
+  # --- CROSS-PLATFORM PATH (macOS Intel/Apple Silicon, MacPorts/Homebrew, Linux) ---
 
   typeset -U path PATH
 
@@ -50,21 +50,70 @@ if [ -n "${ZSH_VERSION-}" ]; then
     fi
   elif [[ $OSTYPE == linux* ]]; then
     [[ -d /home/linuxbrew/.linuxbrew/bin ]] && path=(/home/linuxbrew/.linuxbrew/bin $path)
+    [[ -d $HOME/.linuxbrew/bin ]] && path=($HOME/.linuxbrew/bin $path)
   fi
+
+
+  # User-installed tools and Homebrew's keg-only Ruby. Do not select a
+  # versioned runtime here: Mise and the package manager own that choice.
+  typeset -a _dotsh_runtime_paths
+  typeset _dotsh_runtime_dir _dotsh_brew_prefix _dotsh_go_bin
+  if [[ $OSTYPE == darwin* ]]; then
+    if [[ $CPUTYPE != x86_64 ]]; then
+      _dotsh_brew_prefix=${HOMEBREW_PREFIX:-/opt/homebrew}
+    elif [[ $DOTSH_INTEL_PACKAGE_MANAGER == homebrew ]]; then
+      _dotsh_brew_prefix=${HOMEBREW_PREFIX:-/usr/local}
+    fi
+  elif [[ $OSTYPE == linux* ]]; then
+    if [[ -n ${HOMEBREW_PREFIX:-} ]]; then
+      _dotsh_brew_prefix=$HOMEBREW_PREFIX
+    elif [[ -d /home/linuxbrew/.linuxbrew ]]; then
+      _dotsh_brew_prefix=/home/linuxbrew/.linuxbrew
+    elif [[ -d $HOME/.linuxbrew ]]; then
+      _dotsh_brew_prefix=$HOME/.linuxbrew
+    fi
+  fi
+  _dotsh_go_bin=${GOBIN:-${GOPATH%%:*}/bin}
+  [[ $_dotsh_go_bin == /bin ]] && _dotsh_go_bin=$HOME/go/bin
+  for _dotsh_runtime_dir in \
+    "$_dotsh_go_bin" \
+    "${CARGO_HOME:-$HOME/.cargo}/bin" \
+    "${BUN_INSTALL:-$HOME/.bun}/bin" \
+    "${UV_INSTALL_DIR:-${XDG_BIN_HOME:-}}" \
+    "${GEM_HOME:+$GEM_HOME/bin}" \
+    "${NPM_CONFIG_PREFIX:-${npm_config_prefix:-}}/bin" \
+    "${_dotsh_brew_prefix:+$_dotsh_brew_prefix/opt/ruby/bin}" \
+    /usr/local/go/bin; do
+    [[ -n $_dotsh_runtime_dir && $_dotsh_runtime_dir != /bin && -d $_dotsh_runtime_dir ]] &&
+      _dotsh_runtime_paths+=("$_dotsh_runtime_dir")
+  done
 
 
   path=(
     "./local/bin"
     "$HOME/.local/bin"
+    "${_dotsh_runtime_paths[@]}"
     $path
-    "$HOME/.local/share/mise/shims"
     "/usr/local/bin"
     "/usr/bin"
     "/bin"
     "/usr/sbin"
     "/sbin"
   )
+  unset _dotsh_runtime_paths _dotsh_runtime_dir _dotsh_brew_prefix _dotsh_go_bin
+  # Mise shims for non-interactive shells and AI agents
+  if [[ ! -o interactive || ${DOTSH_AGENT:-0} == 1 ]]; then
+      path=(
+          "${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims"
+          $path
+      )
+  fi
+  
   export PATH
+
+
+
+
 
   case ${EDITOR:-} in
     vim|nano|fresh|micro) ;;
@@ -79,6 +128,21 @@ if [ -n "${ZSH_VERSION-}" ]; then
   if [ -d /Library/Java/Home ];then
     export JAVA_HOME=/Library/Java/Home
   fi
+
+  (( $+commands[python3] )) && alias python='command python3'
+  
+  for _ca_cert in \
+    /opt/homebrew/etc/ca-certificates/cert.pem \
+    /usr/local/etc/ca-certificates/cert.pem \
+    /etc/ssl/certs/ca-certificates.crt
+  do
+    if [ -r "$_ca_cert" ]; then
+        export NODE_EXTRA_CA_CERTS="$_ca_cert"
+        break
+    fi
+  done
+
+  unset _ca_cert
 
   export RIPGREP_CONFIG_PATH="${XDG_CONFIG_HOME}/ripgrep/ripgreprc"
   export BAT_THEME="Solarized (dark)"

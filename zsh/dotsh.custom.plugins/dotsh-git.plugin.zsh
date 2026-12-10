@@ -23,7 +23,7 @@ if (( $+commands[git] )); then
 	zstyle ':completion:*:*:git*:*:descriptions' \
 	  format '%F{yellow}[%d]%f'
 	zstyle ':completion:*:git-checkout:*' sort false
-	# Colore delle opzioni e dei riferimenti Git
+	# Colors for options and Git references.
 	zstyle ':completion:*:*:git*:*' list-colors \
 	  '=(#b)(--*)=0=36' \
 	  '=(#b)(-*)=0=36' \

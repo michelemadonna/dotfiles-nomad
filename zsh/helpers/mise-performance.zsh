@@ -27,7 +27,7 @@ _dotsh_mise_tool_versions_active() {
 		fields=(${=line})
 	
 		(( $#fields == 0 )) && continue
-		(( $#fields == 2 && $fields[2] == system )) || return 0
+		(( $#fields == 2 )) && [[ $fields[2] == system ]] || return 0
 	
 	done < "$file"
 	

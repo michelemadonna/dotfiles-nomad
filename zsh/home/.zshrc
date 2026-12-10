@@ -352,8 +352,6 @@ codexx() {
 alias codex-max='codex -c model_reasoning_effort=xhigh'
 alias codex-offsec='codex -c mcp_servers.kali.enabled=true'
 
-(( $+commands[python3] )) && alias python='command python3'
-
 # Disable spelling correction for command names and arguments.
 unsetopt CORRECT CORRECT_ALL
 
