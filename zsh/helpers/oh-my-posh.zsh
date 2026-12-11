@@ -94,7 +94,9 @@ _dotsh_omp_request_prompt() {
   _dotsh_omp_right_dir=$PWD
   _dotsh_omp_right_width=$COLUMNS
   _dotsh_omp_right_cycle=$_omp_serve_cycle
-  if exec {_dotsh_omp_right_fd}< <(_dotsh_omp_exec_prompt right 2>/dev/null); then
+  # A cached primary template can contain an older status. Give the independent
+  # right-hand render its own session so it uses this command's status instead.
+  if exec {_dotsh_omp_right_fd}< <(POSH_SESSION_ID="${POSH_SESSION_ID}-dotsh-right-$$" _dotsh_omp_exec_prompt right 2>/dev/null); then
     _dotsh_omp_right_pid=$!
     zle -F $_dotsh_omp_right_fd _dotsh_omp_on_right || _dotsh_omp_close_right
   fi
@@ -118,6 +120,7 @@ _dotsh_omp_enable_async() {
      $precmd == *"$right"* && $precmd == *"$capture"* && $get_prompt == *"$native_call"* ]] || return 0
   (( $+functions[_omp_serve_start] && $+functions[_omp_serve_request] )) || return 0
   functions[_dotsh_omp_exec_prompt]=${get_prompt/"$native_call"/"exec $native_call"}
+  functions[_dotsh_omp_exec_prompt]=${functions[_dotsh_omp_exec_prompt]/--save-cache/}
 
   # Deferred plugin callbacks also run precmd. They must not replace the status
   # of the last real command or cancel a render already in flight.
