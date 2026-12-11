@@ -1,8 +1,9 @@
 # Mise runtime prompt
 
 Oh My Posh reads `DOTSH_RUNTIMES` in a single right-prompt segment. When it is
-unset or empty, the theme falls back to its native language segments, including
-Node and Python virtual environments. When populated, the Mise segment
+unset or empty, the theme falls back to its native language and CLI version
+segments, including Node and Python virtual environments. When populated, the
+Mise segment
 shows only tools declared in a project's `mise.toml` or `.tool-versions`,
 including from its subdirectories. Home and global configurations do not
 enable it or add entries. Lazy and missing versions show their requested version.
@@ -15,7 +16,7 @@ the first drawing, so the first prompt can have an empty runtime segment.
 | --- | --- |
 | 2026.12.2 or newer | Declared tools and explicit system runtime discovery |
 | 2026.9.1 through 2026.12.1 | Declared tools |
-| Older or absent | Native Oh My Posh language segments provide the fallback |
+| Older or absent | Native Oh My Posh language and CLI version segments provide the fallback |
 
 The macOS/Linux installer enables the fragment when Mise and Oh My Posh are
 selected. To update an existing checkout, run the usual installer or run
@@ -49,10 +50,21 @@ The catalog covers the language and CLI segments in Oh My Posh v33.4.2,
 plus the Azure Functions CLI version segment. Context providers such as
 Docker contexts, Kubernetes namespaces, and cloud accounts stay in Oh My Posh.
 The Mise segment shows only tools explicitly declared in a project configuration.
-When it is empty, the native language segments use their usual context detection.
-Project markers such as `Dockerfile` do not independently enable the Mise segment.
-Docker and kubectl client versions are shown in their command tooltips instead
-of this segment.
+When it is empty, the native language and CLI version segments use their usual
+context detection. Project markers such as `Dockerfile` do not independently
+enable the Mise segment. Docker and kubectl client versions are shown in their
+command tooltips instead of this segment.
+
+The native fallback covers the language runtimes plus the CLI segments that
+report a version (Bazel, Buf, CMake, GitVersion, Gradle, Helm, Maven, Nerdbank
+GitVersioning, and similar). It intentionally omits context-only providers
+(Firebase projects, Docker contexts, Kubernetes namespaces, cloud accounts) and
+the Node package managers `npm`, `pnpm` and `yarn`, whose active tool is already
+shown by the `node` segment's package-manager icon. The generic `language`
+segment is also omitted because it needs an explicit per-project extension
+mapping. The `unity` segment reads its version from a local project file and
+only falls back to a short, bounded HTTP lookup for the C# version of Unity
+releases newer than its built-in table.
 
 For lazy or missing tools, the prompt shows the requested version from an offline
 `mise ls --current --json` lookup. Tools without an icon show their name.

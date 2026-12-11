@@ -168,7 +168,7 @@
                     "properties": {
                         "display_mode": "context"
                     },
-                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue626 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue627 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
                     "trailing_diamond": "<transparent,background>\ue0b2</>",
                     "background": "#e8e8e8",
                     "foreground": "p:red",
@@ -216,7 +216,7 @@
                     "properties": {
                         "display_mode": "context"
                     },
-                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue753 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\uf1ab {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
                     "trailing_diamond": "<transparent,background>\ue0b2</>",
                     "background": "#e8e8e8",
                     "foreground": "p:red",
@@ -228,7 +228,7 @@
                     "properties": {
                         "display_mode": "context"
                     },
-                    "template": "{{ if not .Env.DOTSH_RUNTIMES }} {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue753 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
                     "trailing_diamond": "<transparent,background>\ue0b2</>",
                     "background": "#e8e8e8",
                     "foreground": "p:red",
@@ -259,6 +259,475 @@
                     "leading_diamond": "\ue0b2",
                     "style": "diamond",
                     "type": "ruby"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue768 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "clojure"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue62f {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "crystal"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue62d {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "elixir"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\udb84\ude1a {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "fortran"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue61f {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "haskell"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue634 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "kotlin"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue620 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "lua"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\uf06d {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "mojo"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue841 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "nim"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue67a {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "ocaml"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue769 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "perl"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue73d {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "php"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue68a {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "r"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue755 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "swift"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue6ac {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "v"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue69e {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "vala"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue8ef {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "zig"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue754 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "azfunc"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\udb80\udda6 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "bazel"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\udb80\udfd3 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "buf"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue76f {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "bun"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue794 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "cmake"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue7c0 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "deno"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue7dd {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "flutter"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue702 {{ .MajorMinorPatch }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "gitversion"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue7f2 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "gradle"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\udb80\udc31 {{ .Version }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "helm"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue82c {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "mvn"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue77f {{ .Version }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "nbgv"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue87f {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "quasar"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue7ba {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "react"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue697 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "svelte"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue8bb {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "tauri"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\uf0ad {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "ui5tooling"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue77f {{ .Version }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "umbraco"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context",
+                        "http_timeout": 500
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue721 {{ .UnityVersion }}{{ if .CSharpVersion }} {{ .CSharpVersion }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "unity"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue77f {{ .Version }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "uno"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\udb84\udc64 {{ if .Error }}{{ .Error }}{{ else }}{{ .Full }}{{ end }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "xmake"
+                },
+                {
+                    "properties": {
+                        "display_mode": "context"
+                    },
+                    "template": "{{ if not .Env.DOTSH_RUNTIMES }}\ue8ef {{ .Version }} {{ end }}",
+                    "trailing_diamond": "<transparent,background>\ue0b2</>",
+                    "background": "#e8e8e8",
+                    "foreground": "p:red",
+                    "leading_diamond": "\ue0b2",
+                    "style": "diamond",
+                    "type": "zvm"
                 },
                 {
                     "type": "text",
