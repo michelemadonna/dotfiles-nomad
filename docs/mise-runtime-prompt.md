@@ -1,6 +1,8 @@
 # Mise runtime prompt
 
-Oh My Posh reads `DOTSH_RUNTIMES` in a single right-prompt segment. The segment
+Oh My Posh reads `DOTSH_RUNTIMES` in a single right-prompt segment. When it is
+unset or empty, the theme falls back to its native language segments, including
+Node and Python virtual environments. When populated, the Mise segment
 shows only tools declared in a project's `mise.toml` or `.tool-versions`,
 including from its subdirectories. Home and global configurations do not
 enable it or add entries. Lazy and missing versions show their requested version.
@@ -13,7 +15,7 @@ the first drawing, so the first prompt can have an empty runtime segment.
 | --- | --- |
 | 2026.12.2 or newer | Declared tools and explicit system runtime discovery |
 | 2026.9.1 through 2026.12.1 | Declared tools |
-| Older or absent | The theme works with an empty runtime segment |
+| Older or absent | Native Oh My Posh language segments provide the fallback |
 
 The macOS/Linux installer enables the fragment when Mise and Oh My Posh are
 selected. To update an existing checkout, run the usual installer or run
@@ -46,8 +48,9 @@ The Mise directories respect `MISE_CONFIG_DIR` and `MISE_DATA_DIR`.
 The catalog covers the language and CLI segments in Oh My Posh v33.4.2,
 plus the Azure Functions CLI version segment. Context providers such as
 Docker contexts, Kubernetes namespaces, and cloud accounts stay in Oh My Posh.
-Only tools explicitly declared in a project configuration are shown. Project
-markers such as `Dockerfile` do not independently enable a segment.
+The Mise segment shows only tools explicitly declared in a project configuration.
+When it is empty, the native language segments use their usual context detection.
+Project markers such as `Dockerfile` do not independently enable the Mise segment.
 Docker and kubectl client versions are shown in their command tooltips instead
 of this segment.
 
