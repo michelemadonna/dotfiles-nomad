@@ -2,6 +2,16 @@
 # Skip initialization for non-interactive shells
 [[ -o interactive ]] || return
 
+
+codex() {
+	DOTSH_AGENT=1 command codex "$@"
+}
+
+alias codex-max='codex -c model_reasoning_effort=xhigh'
+alias codex-offsec='codex -c mcp_servers.kali.enabled=true'
+
+builtin source "$HOME/.config/opencode/launcher.zsh" || return
+
 if [[ ${DOTSH_AGENT:-0} == 1 ]]; then
 	builtin source "$DOTFILES_DIR/zsh/home/.agents_profile" || return
 	return
@@ -348,13 +358,6 @@ fi
 alias _dig=dogggo _ping=gping _hex=hexyl _curl=http _ps=procs _top=btop
 alias _ls='command ls' nodejs='node'
 
-codexx() {
-	DOTSH_AGENT=1 command codex "$@"
-}
-
-alias codex-max='codex -c model_reasoning_effort=xhigh'
-alias codex-offsec='codex -c mcp_servers.kali.enabled=true'
-
 # Disable spelling correction for command names and arguments.
 unsetopt CORRECT CORRECT_ALL
 
@@ -378,10 +381,4 @@ if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
 	zprof
 fi
 
-# ai-harness: Codex profiles
-alias codex-ultra-economy='codex --profile ultra-economy'
-alias codex-economy='codex --profile economy'
-alias codex-balanced='codex --profile balanced'
-alias codex-deep='codex --profile deep'
-alias codex-frontier='codex --profile frontier'
-# ai-harness: end profiles
+
