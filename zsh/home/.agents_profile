@@ -1,46 +1,34 @@
 # Minimal interactive environment for AI agents
-if [[ ${DOTSH_AGENT:-0} == 1 ]]; then
-    PROMPT='%~ %# '
-    RPROMPT=''
 
-    HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/agent_history"
-    HISTSIZE=100000
-    SAVEHIST=50000
-
-    setopt EXTENDED_HISTORY
-    setopt INC_APPEND_HISTORY
-    setopt HIST_IGNORE_DUPS
-
-    # Output
-    export NO_COLOR=1
-    export CLICOLOR=0
-    export CLICOLOR_FORCE=0
-    export FORCE_COLOR=0
-
-    # Disable pagers
-    export PAGER=cat
-    export GIT_PAGER=cat
-    export MANPAGER=cat
-    export SYSTEMD_PAGER=cat
-    export BAT_PAGER=cat
-
-    # Avoid interactive authentication prompts
-    export GIT_TERMINAL_PROMPT=0
-
-    # Python
-    export PYTHONUNBUFFERED=1
-    export PYTHON_COLORS=0
-
-    # Homebrew
-    export HOMEBREW_NO_AUTO_UPDATE=1
-    export HOMEBREW_NO_ENV_HINTS=1
-
-    # Docker
-    export BUILDKIT_PROGRESS=plain
-
-    # Editor
-    export EDITOR=micro
-    export VISUAL=micro
-
-    return
-fi
+PROMPT='%~ %# '
+RPROMPT=''
+HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/agent_history"
+HISTSIZE=100000
+SAVEHIST=50000
+setopt EXTENDED_HISTORY
+setopt INC_APPEND_HISTORY
+setopt HIST_IGNORE_DUPS
+# Output
+export NO_COLOR=1
+export CLICOLOR=0
+export CLICOLOR_FORCE=0
+export FORCE_COLOR=0
+# Disable pagers
+export PAGER=cat
+export GIT_PAGER=cat
+export MANPAGER=cat
+export SYSTEMD_PAGER=cat
+export BAT_PAGER=cat
+# Avoid interactive authentication prompts
+export GIT_TERMINAL_PROMPT=0
+# Python
+export PYTHONUNBUFFERED=1
+export PYTHON_COLORS=0
+# Homebrew
+export HOMEBREW_NO_AUTO_UPDATE=1
+export HOMEBREW_NO_ENV_HINTS=1
+# Docker
+export BUILDKIT_PROGRESS=plain
+# Editor
+export EDITOR=micro
+export VISUAL=micro

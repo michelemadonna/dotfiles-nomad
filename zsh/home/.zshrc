@@ -2,17 +2,20 @@
 # Skip initialization for non-interactive shells
 [[ -o interactive ]] || return
 
-builtin source "$DOTFILES_DIR/zsh/home/.agents_profile" || return
+if [[ ${DOTSH_AGENT:-0} == 1 ]]; then
+	builtin source "$DOTFILES_DIR/zsh/home/.agents_profile" || return
+	return
+fi
 
 if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
-  zmodload zsh/zprof
+	zmodload zsh/zprof
 fi
 builtin source "$DOTFILES_DIR/zsh/helpers/utils.zsh" || return
 
 
 # >>> lig pre >>>
 if [[ -z ${LIG_DISABLE-} ]]; then
-  eval "$("/Users/michele/.local/bin/lig" init zsh pre)"
+	eval "$("/Users/michele/.local/bin/lig" init zsh pre)"
 fi
 # <<< lig pre <<<
 
@@ -20,18 +23,18 @@ fi
 # 0. QUICK PLATFORM AND PATH DETECTION (No Subshells)
 # ==============================================================================
 if [[ -d "/opt/homebrew" ]]; then
-  HOMEBREW_PREFIX="/opt/homebrew"
+	HOMEBREW_PREFIX="/opt/homebrew"
 elif [[ -d "/home/linuxbrew/.linuxbrew" ]]; then
-  HOMEBREW_PREFIX="/home/linuxbrew/.linuxbrew"
+	HOMEBREW_PREFIX="/home/linuxbrew/.linuxbrew"
 elif [[ -d "$HOME/.linuxbrew" ]]; then
-  HOMEBREW_PREFIX="$HOME/.linuxbrew"
+	HOMEBREW_PREFIX="$HOME/.linuxbrew"
 elif [[ -d "/usr/local" ]]; then
-  HOMEBREW_PREFIX="/usr/local"
+	HOMEBREW_PREFIX="/usr/local"
 fi
 
 # MacPorts fpath (macOS only)
 if [[ "$OSTYPE" == "darwin"* ]] && [[ -d "/opt/local/share/zsh/site-functions" ]]; then
-  fpath=(/opt/local/share/zsh/site-functions $fpath)
+	fpath=(/opt/local/share/zsh/site-functions $fpath)
 fi
 
 # ==============================================================================
@@ -67,7 +70,7 @@ zstyle ':zephyr:plugin:homebrew' use-cache yes
 
 # Oh My Zsh ssh-agent plugin configuration
 if [[ $DOTSH_SSH_ASKPASS_REQUIRE == true ]]; then
-  export SSH_ASKPASS_REQUIRE=force
+	export SSH_ASKPASS_REQUIRE=force
 fi
 
 # The plugin manages the agent. The startup banner loads the keys.
@@ -113,67 +116,67 @@ unset DOTSH_RUNTIMES
 
 # Render Oh My Posh updates while ZLE is idle.
 if [[ ${DOTSH_PROMPT:-} == ohmyposh ]] && (( $+commands[oh-my-posh] )); then
-  export POSH_STREAMING=10
-  if [[ -f $DOTSH_OH_MY_POSH_CONFIG ]]; then
-      builtin source "$DOTFILES_DIR/zsh/helpers/oh-my-posh.zsh"
-      _dotsh_omp_load
-      _dotsh_omp_enable_async
-      () {
-        local render=${functions[_omp_render_tooltip]-}
-        local restore=${functions[_omp_restore_rprompt]-}
-        local render_lookup='_omp_tooltip_command="$tooltip_command"'
-        local restore_lookup='_omp_tooltip_command="$current_command"'
-        [[ $render == *"$render_lookup"*'RPROMPT=$tooltip'* &&
-           $restore == *"$restore_lookup"*'RPROMPT=$(_omp_get_prompt tooltip --command="$current_command")'* ]] || return 0
+	export POSH_STREAMING=10
+	if [[ -f $DOTSH_OH_MY_POSH_CONFIG ]]; then
+			builtin source "$DOTFILES_DIR/zsh/helpers/oh-my-posh.zsh"
+			_dotsh_omp_load
+			_dotsh_omp_enable_async
+			() {
+				local render=${functions[_omp_render_tooltip]-}
+				local restore=${functions[_omp_restore_rprompt]-}
+				local render_lookup='_omp_tooltip_command="$tooltip_command"'
+				local restore_lookup='_omp_tooltip_command="$current_command"'
+				[[ $render == *"$render_lookup"*'RPROMPT=$tooltip'* &&
+					 $restore == *"$restore_lookup"*'RPROMPT=$(_omp_get_prompt tooltip --command="$current_command")'* ]] || return 0
 
-        # Remember only the command associated with the visible tooltip.
-        _dotsh_omp_update_tooltip() {
-          local tooltip=$(_omp_get_prompt tooltip --command="$1")
-          if [[ -n $tooltip ]]; then
-            _omp_tooltip_command=$1
-            RPROMPT=$tooltip
-          elif [[ -n $_omp_tooltip_command ]]; then
-            _omp_tooltip_command=
-            if (( ${+_dotsh_omp_saved_right} )); then
-              RPROMPT=$_dotsh_omp_saved_right
-            else
-              RPROMPT=$(_omp_get_prompt right)
-            fi
-          else
-            return 0
-          fi
-          zle .reset-prompt
-        }
+				# Remember only the command associated with the visible tooltip.
+				_dotsh_omp_update_tooltip() {
+					local tooltip=$(_omp_get_prompt tooltip --command="$1")
+					if [[ -n $tooltip ]]; then
+						_omp_tooltip_command=$1
+						RPROMPT=$tooltip
+					elif [[ -n $_omp_tooltip_command ]]; then
+						_omp_tooltip_command=
+						if (( ${+_dotsh_omp_saved_right} )); then
+							RPROMPT=$_dotsh_omp_saved_right
+						else
+							RPROMPT=$(_omp_get_prompt right)
+						fi
+					else
+						return 0
+					fi
+					zle .reset-prompt
+				}
 
-        functions[_omp_render_tooltip]="${render%%"$render_lookup"*}_dotsh_omp_update_tooltip \"\$tooltip_command\""
-        functions[_omp_restore_rprompt]="${restore%%"$restore_lookup"*}_dotsh_omp_update_tooltip \"\$current_command\""
-      }
-  fi
+				functions[_omp_render_tooltip]="${render%%"$render_lookup"*}_dotsh_omp_update_tooltip \"\$tooltip_command\""
+				functions[_omp_restore_rprompt]="${restore%%"$restore_lookup"*}_dotsh_omp_update_tooltip \"\$current_command\""
+			}
+	fi
 else
-    _dotsh_omp_initial_prompt
+		_dotsh_omp_initial_prompt
 fi
 
 # Mise: Activation, completions, and asdf compatibility after the first prompt.
 if [[ ${DOTSH_USE_MISE:-true} == true ]] && (( $+commands[mise] )); then
-  _zsh_load_mise() {
-    (( ${_zsh_mise_loaded:-0} )) && return 0
-    local previous_runtimes=${DOTSH_RUNTIMES-}
-    builtin source "$DOTFILES_DIR/zsh/helpers/mise.zsh" || return
-    typeset -gi _zsh_mise_loaded=1
-    if (( _DOTSH_MISE_CONTEXT_ACTIVE )); then
-      _dotsh_mise_precmd_hook || return
-    fi
-    # Deferred precmd hooks skip Oh My Posh while ZLE is already editing.
-    if [[ ${DOTSH_RUNTIMES-} != $previous_runtimes ]] &&
-       (( $+functions[_dotsh_omp_exec_prompt] )) && zle; then
-      _dotsh_omp_request_prompt
-    fi
-  }
-  if (( $+functions[zsh-defer] )); then
-    zsh-defer -m -p -t 0.01 _zsh_load_mise
-  else
-    _zsh_load_mise
-  fi
+	_zsh_load_mise() {
+		(( ${_zsh_mise_loaded:-0} )) && return 0
+		local previous_runtimes=${DOTSH_RUNTIMES-}
+		builtin source "$DOTFILES_DIR/zsh/helpers/mise.zsh" || return
+		typeset -gi _zsh_mise_loaded=1
+		if (( _DOTSH_MISE_CONTEXT_ACTIVE )); then
+			_dotsh_mise_precmd_hook || return
+		fi
+		# Deferred precmd hooks skip Oh My Posh while ZLE is already editing.
+		if [[ ${DOTSH_RUNTIMES-} != $previous_runtimes ]] &&
+			 (( $+functions[_dotsh_omp_exec_prompt] )) && zle; then
+			_dotsh_omp_request_prompt
+		fi
+	}
+	if (( $+functions[zsh-defer] )); then
+		zsh-defer -m -p -t 0.01 _zsh_load_mise
+	else
+		_zsh_load_mise
+	fi
 fi
 
 
@@ -193,10 +196,10 @@ ZSH_AUTOSUGGEST_CLEAR_WIDGETS+=(bracketed-paste)
 
 _zsh_bind_deferred_keys() {
 
-  bindkey '^[[A' history-substring-search-up
-  bindkey '^[[B' history-substring-search-down
-  [[ -n "$terminfo[kcuu1]" ]] && bindkey "$terminfo[kcuu1]" history-substring-search-up
-  [[ -n "$terminfo[kcud1]" ]] && bindkey "$terminfo[kcud1]" history-substring-search-down
+	bindkey '^[[A' history-substring-search-up
+	bindkey '^[[B' history-substring-search-down
+	[[ -n "$terminfo[kcuu1]" ]] && bindkey "$terminfo[kcuu1]" history-substring-search-up
+	[[ -n "$terminfo[kcud1]" ]] && bindkey "$terminfo[kcud1]" history-substring-search-down
 }
 (( $+functions[zsh-defer] )) && zsh-defer -t 0.02 _zsh_bind_deferred_keys || _zsh_bind_deferred_keys
 
@@ -204,140 +207,140 @@ _zsh_bind_deferred_keys() {
 # 5. TERMINAL LAYOUT: BOTTOM PROMPT WITH SSH KEYS ABOVE IT
 # ==============================================================================
 if [[ -o interactive ]]; then
-  zmodload -F zsh/terminfo +b:echoti 2>/dev/null
-  autoload -Uz add-zsh-hook
+	zmodload -F zsh/terminfo +b:echoti 2>/dev/null
+	autoload -Uz add-zsh-hook
 
-  _zsh_bottom_prompt() {
-    # Deferred plugins can replay precmd while ZLE is already editing.
-    (( ${+zsh_defer_options} )) && return 0
-    [[ -t 1 && ${TERM-} != dumb ]] && (( LINES > 0 && COLUMNS > 0 )) || return 0
+	_zsh_bottom_prompt() {
+		# Deferred plugins can replay precmd while ZLE is already editing.
+		(( ${+zsh_defer_options} )) && return 0
+		[[ -t 1 && ${TERM-} != dumb ]] && (( LINES > 0 && COLUMNS > 0 )) || return 0
 
-    if [[ ${1-} == redraw ]]; then
-      local anchor saved_prompt=$PROMPT
-      # Keep the last displayed input line at the bottom when the buffer wraps.
-      local -i prompt_row=$(( LINES - (BUFFERLINES > 1 ? BUFFERLINES : 1) ))
-      anchor=$(echoti cup $(( prompt_row > 0 ? prompt_row : 0 )) 0 2>/dev/null) || return 0
-      # Emit the anchor after ZLE has moved to its previous prompt origin.
-      PROMPT="%{${anchor}%}${saved_prompt}"
-      zle .reset-prompt
-      zle -R
-      PROMPT=$saved_prompt
-      zle .reset-prompt
-    else
-      echoti cup $((LINES - 1)) 0 2>/dev/null || return 0
-    fi
-    typeset -g _dotsh_prompt_viewport="$LINES:$COLUMNS"
-    return 0
-  }
+		if [[ ${1-} == redraw ]]; then
+			local anchor saved_prompt=$PROMPT
+			# Keep the last displayed input line at the bottom when the buffer wraps.
+			local -i prompt_row=$(( LINES - (BUFFERLINES > 1 ? BUFFERLINES : 1) ))
+			anchor=$(echoti cup $(( prompt_row > 0 ? prompt_row : 0 )) 0 2>/dev/null) || return 0
+			# Emit the anchor after ZLE has moved to its previous prompt origin.
+			PROMPT="%{${anchor}%}${saved_prompt}"
+			zle .reset-prompt
+			zle -R
+			PROMPT=$saved_prompt
+			zle .reset-prompt
+		else
+			echoti cup $((LINES - 1)) 0 2>/dev/null || return 0
+		fi
+		typeset -g _dotsh_prompt_viewport="$LINES:$COLUMNS"
+		return 0
+	}
 
-  _zsh_startup_ssh_banner() {
-    # Remove this hook after its first run.
-    add-zsh-hook -d precmd _zsh_startup_ssh_banner
+	_zsh_startup_ssh_banner() {
+		# Remove this hook after its first run.
+		add-zsh-hook -d precmd _zsh_startup_ssh_banner
 
-    local -a output_lines
+		local -a output_lines
 
-    # --- A. FASTFETCH ---
-    if (( $+commands[fastfetch] )) && _dotsh_show_fastfetch; then
-      local _ff_out
-      _ff_out="$(fastfetch --pipe false 2>/dev/null)"
-      if [[ -n "$_ff_out" ]]; then
-        while [[ "$_ff_out" == *$'\n' ]]; do
-          _ff_out="${_ff_out%$'\n'}"
-        done
-        output_lines+=("${(f)_ff_out}")
-        output_lines+=("")
-      fi
-    fi
+		# --- A. FASTFETCH ---
+		if (( $+commands[fastfetch] )) && _dotsh_show_fastfetch; then
+			local _ff_out
+			_ff_out="$(fastfetch --pipe false 2>/dev/null)"
+			if [[ -n "$_ff_out" ]]; then
+				while [[ "$_ff_out" == *$'\n' ]]; do
+					_ff_out="${_ff_out%$'\n'}"
+				done
+				output_lines+=("${(f)_ff_out}")
+				output_lines+=("")
+			fi
+		fi
 
-    if [[ $DOTSH_SSH_SHOW_KEY == true ]]; then
-      output_lines+=("🔑 Active SSH keys:")
-    fi
+		if [[ $DOTSH_SSH_SHOW_KEY == true ]]; then
+			output_lines+=("🔑 Active SSH keys:")
+		fi
 
-    if (( $+commands[ssh-add] )) && [[ $DOTSH_SSH_LOAD_KEY == true || $DOTSH_SSH_SHOW_KEY == true ]]; then
-      typeset -A _ssh_pub_comments
-      local _pub _fp _loaded_keys _agent_status _line _label _cfg _id _content _priv
-      local -a _parts _pub_files _priv_files
+		if (( $+commands[ssh-add] )) && [[ $DOTSH_SSH_LOAD_KEY == true || $DOTSH_SSH_SHOW_KEY == true ]]; then
+			typeset -A _ssh_pub_comments
+			local _pub _fp _loaded_keys _agent_status _line _label _cfg _id _content _priv
+			local -a _parts _pub_files _priv_files
 
-      # 1. Collect standard .pub files from ~/.ssh and its immediate subdirectories.
-      _pub_files=("$HOME"/.ssh/*.pub(N) "$HOME"/.ssh/*/*.pub(N))
+			# 1. Collect standard .pub files from ~/.ssh and its immediate subdirectories.
+			_pub_files=("$HOME"/.ssh/*.pub(N) "$HOME"/.ssh/*/*.pub(N))
 
-      # 2. Read IdentityFile entries from ~/.ssh/config and config.d/*.
-      local _identity_line='^[[:blank:]]*([^[:blank:]=]+)([[:blank:]]*=[[:blank:]]*|[[:blank:]]+)(.*)$'
-      local MATCH MBEGIN MEND
-      local -a match mbegin mend
-      for _cfg in "$HOME"/.ssh/config(N) "$HOME"/.ssh/config.d/*(N); do
-        [[ -f "$_cfg" && -r "$_cfg" ]] || continue
-        while IFS= read -r _line || [[ -n "$_line" ]]; do
-          [[ $_line =~ $_identity_line && ${(L)match[1]} == identityfile ]] || continue
-          _parts=("${(@Z:C:)match[3]}")
-          _id=${(Q)_parts[1]}
-          [[ -n "$_id" && "$_id" != none ]] || continue
-          [[ "$_id" != '~/'* ]] || _id="$HOME/${_id#\~/}"
-          [[ -f "$_id.pub" ]] && _pub_files+=("$_id.pub")
-        done < "$_cfg"
-      done
-      typeset -U _pub_files
+			# 2. Read IdentityFile entries from ~/.ssh/config and config.d/*.
+			local _identity_line='^[[:blank:]]*([^[:blank:]=]+)([[:blank:]]*=[[:blank:]]*|[[:blank:]]+)(.*)$'
+			local MATCH MBEGIN MEND
+			local -a match mbegin mend
+			for _cfg in "$HOME"/.ssh/config(N) "$HOME"/.ssh/config.d/*(N); do
+				[[ -f "$_cfg" && -r "$_cfg" ]] || continue
+				while IFS= read -r _line || [[ -n "$_line" ]]; do
+					[[ $_line =~ $_identity_line && ${(L)match[1]} == identityfile ]] || continue
+					_parts=("${(@Z:C:)match[3]}")
+					_id=${(Q)_parts[1]}
+					[[ -n "$_id" && "$_id" != none ]] || continue
+					[[ "$_id" != '~/'* ]] || _id="$HOME/${_id#\~/}"
+					[[ -f "$_id.pub" ]] && _pub_files+=("$_id.pub")
+				done < "$_cfg"
+			done
+			typeset -U _pub_files
 
-      if [[ $DOTSH_SSH_LOAD_KEY == true && -z ${SSH_CLIENT-} && -z ${SSH_CONNECTION-} ]]; then
-        if [[ $OSTYPE == darwin* ]]; then
-          ssh-add --apple-load-keychain &>/dev/null
-        else
-          for _pub in "${_pub_files[@]}"; do
-            _priv="${_pub%.pub}"
-            [[ -f "$_priv" ]] && _priv_files+=("$_priv")
-          done
-          typeset -U _priv_files
-          if (( ${#_priv_files} > 0 )); then
-            SSH_ASKPASS_REQUIRE=${SSH_ASKPASS_REQUIRE:-never} setsid ssh-add "${_priv_files[@]}" </dev/null &>/dev/null
-          fi
-        fi
-      fi
+			if [[ $DOTSH_SSH_LOAD_KEY == true && -z ${SSH_CLIENT-} && -z ${SSH_CONNECTION-} ]]; then
+				if [[ $OSTYPE == darwin* ]]; then
+					ssh-add --apple-load-keychain &>/dev/null
+				else
+					for _pub in "${_pub_files[@]}"; do
+						_priv="${_pub%.pub}"
+						[[ -f "$_priv" ]] && _priv_files+=("$_priv")
+					done
+					typeset -U _priv_files
+					if (( ${#_priv_files} > 0 )); then
+						SSH_ASKPASS_REQUIRE=${SSH_ASKPASS_REQUIRE:-never} setsid ssh-add "${_priv_files[@]}" </dev/null &>/dev/null
+					fi
+				fi
+			fi
 
-      if [[ $DOTSH_SSH_SHOW_KEY == true ]]; then
-        # 4. Map each public key fingerprint to its comment.
-        for _pub in "${_pub_files[@]}"; do
-          _parts=(${="$(ssh-keygen -lf "$_pub" 2>/dev/null)"})
-          _fp="${_parts[2]}"
-          _content="$(<"$_pub")"
-          _parts=(${=_content})
-          if [[ -n "$_fp" && ${#_parts} -ge 3 ]]; then
-            _ssh_pub_comments[$_fp]="${(j: :)_parts[3,-1]}"
-          fi
-        done
+			if [[ $DOTSH_SSH_SHOW_KEY == true ]]; then
+				# 4. Map each public key fingerprint to its comment.
+				for _pub in "${_pub_files[@]}"; do
+					_parts=(${="$(ssh-keygen -lf "$_pub" 2>/dev/null)"})
+					_fp="${_parts[2]}"
+					_content="$(<"$_pub")"
+					_parts=(${=_content})
+					if [[ -n "$_fp" && ${#_parts} -ge 3 ]]; then
+						_ssh_pub_comments[$_fp]="${(j: :)_parts[3,-1]}"
+					fi
+				done
 
-        # 5. List the keys currently loaded in the agent and format the output.
-        _loaded_keys="$(ssh-add -l 2>/dev/null)"
-        _agent_status=$?
-        if (( _agent_status == 0 )) && [[ -n "$_loaded_keys" ]]; then
-          for _line in ${(f)_loaded_keys}; do
-            _parts=(${=_line})
-            _fp="${_parts[2]}"
-            _label="${_ssh_pub_comments[$_fp]:-${(j: :)_parts[3,-2]}}"
-            output_lines+=("  • ${_fp} ${_parts[-1]} — %F{cyan}%B${_label}%b%f")
-          done
-        elif (( _agent_status == 2 )); then
-          output_lines+=("  %F{242}(SSH agent unavailable)%f")
-        else
-          output_lines+=("  %F{242}(no active keys)%f")
-        fi
-      fi
-    elif [[ $DOTSH_SSH_SHOW_KEY == true ]]; then
-      output_lines+=("  %F{red}(ssh-add not found)%f")
-    fi
+				# 5. List the keys currently loaded in the agent and format the output.
+				_loaded_keys="$(ssh-add -l 2>/dev/null)"
+				_agent_status=$?
+				if (( _agent_status == 0 )) && [[ -n "$_loaded_keys" ]]; then
+					for _line in ${(f)_loaded_keys}; do
+						_parts=(${=_line})
+						_fp="${_parts[2]}"
+						_label="${_ssh_pub_comments[$_fp]:-${(j: :)_parts[3,-2]}}"
+						output_lines+=("  • ${_fp} ${_parts[-1]} — %F{cyan}%B${_label}%b%f")
+					done
+				elif (( _agent_status == 2 )); then
+					output_lines+=("  %F{242}(SSH agent unavailable)%f")
+				else
+					output_lines+=("  %F{242}(no active keys)%f")
+				fi
+			fi
+		elif [[ $DOTSH_SSH_SHOW_KEY == true ]]; then
+			output_lines+=("  %F{red}(ssh-add not found)%f")
+		fi
 
-    (( ${#output_lines} )) || return 0
+		(( ${#output_lines} )) || return 0
 
-    # Move to the bottom and print the banner with a trailing blank line before Oh My Posh draws the prompt.
-    echoti cup $((LINES - 1)) 0 2>/dev/null
-    print -P -l -- "${output_lines[@]}" ""
-  }
+		# Move to the bottom and print the banner with a trailing blank line before Oh My Posh draws the prompt.
+		echoti cup $((LINES - 1)) 0 2>/dev/null
+		print -P -l -- "${output_lines[@]}" ""
+	}
 
-  # Run the banner once, then anchor the prompt at the bottom.
-  add-zsh-hook precmd _zsh_startup_ssh_banner
-  add-zsh-hook precmd _zsh_bottom_prompt
-  if [[ -t 1 && ${TERM-} != dumb ]]; then
-    builtin source "$DOTFILES_DIR/zsh/helpers/terminal-resize.zsh"
-  fi
+	# Run the banner once, then anchor the prompt at the bottom.
+	add-zsh-hook precmd _zsh_startup_ssh_banner
+	add-zsh-hook precmd _zsh_bottom_prompt
+	if [[ -t 1 && ${TERM-} != dumb ]]; then
+		builtin source "$DOTFILES_DIR/zsh/helpers/terminal-resize.zsh"
+	fi
 fi
 
 
@@ -346,7 +349,7 @@ alias _dig=dogggo _ping=gping _hex=hexyl _curl=http _ps=procs _top=btop
 alias _ls='command ls' nodejs='node'
 
 codexx() {
-  DOTSH_AGENT=1 command codex "$@"
+	DOTSH_AGENT=1 command codex "$@"
 }
 
 alias codex-max='codex -c model_reasoning_effort=xhigh'
@@ -365,14 +368,14 @@ TIMEFMT="%U user %S system %P cpu %*Es total"
 
 # >>> lig post >>>
 if [[ -z ${LIG_DISABLE-} ]]; then
-  eval "$("/Users/michele/.local/bin/lig" init zsh post)"
+	eval "$("/Users/michele/.local/bin/lig" init zsh post)"
 fi
 # <<< lig post <<<
 
 (( $+functions[zsh-defer] )) && zsh-defer _zsh_auto_compile || _zsh_auto_compile
 
 if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
-  zprof
+	zprof
 fi
 
 # ai-harness: Codex profiles
