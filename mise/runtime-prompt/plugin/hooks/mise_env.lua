@@ -56,33 +56,15 @@ local function is_config_file(path)
 end
 
 local function find_project(cwd, home, environments)
-    local names = {"mise.toml", ".mise.toml", ".tool-versions", "mise.local.toml", ".mise.local.toml",
-        ".config/mise.toml", ".config/mise/config.toml", ".mise/config.toml"}
-    for _, env in ipairs(environments) do
-        names[#names + 1] = "mise." .. env .. ".toml"
-        names[#names + 1] = ".mise." .. env .. ".toml"
-    end
+    local names = {"mise.toml", ".tool-versions"}
     local home_path = normalized(home)
     while absolute(cwd) and normalized(cwd) ~= home_path do
         for _, name in ipairs(names) do
             if is_config_file(file.join_path(cwd, name)) then return cwd end
         end
-        for _, name in ipairs({".mise/conf.d", ".config/mise/conf.d"}) do
-            local directory = file.join_path(cwd, name)
-            local info = stat(directory)
-            if info and (info.is_dir or info.is_symlink) then
-                local ok, entries = pcall(file.list, directory)
-                if ok then
-                    for _, entry in ipairs(entries) do
-                        local basename = entry:match("[^/\\]+$")
-                        if basename and basename:match("%.toml$")
-                            and is_config_file(file.join_path(directory, basename)) then
-                            return cwd
-                        end
-                    end
-                end
-            end
-        end
+        -- A repository's parent may be a separate home or workspace with its
+        -- own global Mise configuration. Do not treat it as this project.
+        if stat(file.join_path(cwd, ".git")) then break end
         cwd = parent(cwd)
     end
 end
@@ -273,7 +255,7 @@ local function get_version(identifier, entry, root, trusted, home, directories, 
     end
 end
 
-local function declared_tools(mise, cwd, project_flag, environments)
+local function declared_tools(mise, cwd, project_flag, environments, project_boundary)
     if type(mise) ~= "string" or not absolute(mise) then return {} end
     -- Skip env evaluation so the subprocess cannot re-enter this hook.
     local ok, output = pcall(cmd.exec, "--json", {
@@ -290,9 +272,14 @@ local function declared_tools(mise, cwd, project_flag, environments)
     local declared = {}
     for name, versions in pairs(tools) do
         local identifier = catalog.aliases[name] or name
-        if identifier:match("^[%w_@:+./%-]+$") then
+        if identifier ~= "docker" and identifier ~= "kubectl"
+            and identifier:match("^[%w_@:+./%-]+$") then
             for _, row in ipairs(versions) do
-                if row.source and row.source.type == "mise.toml" then
+                local source = row.source
+                local basename = source and type(source.path) == "string" and source.path:match("[^/\\]+$")
+                if basename and (not project_boundary or under(normalized(source.path), project_boundary))
+                    and ((source.type == "mise.toml" and basename == "mise.toml")
+                    or (source.type == ".tool-versions" and basename == ".tool-versions")) then
                     local version = (not row.installed and row.requested_version) or row.version
                     if version and version:match("^path:") then version = "path" end
                     if version and version:match("^[%w_+.:/@#%-]+$") then
@@ -334,15 +321,17 @@ function PLUGIN:MiseEnv(ctx)
     local environments = type(payload[5]) == "table" and payload[5] or {}
     local project_dir = find_project(cwd, home, environments)
     if not project_dir then return {} end
-    local managed, system, trusted = {}, {}, {}
-    for _, name in ipairs(payload[2]) do
-        if type(name) == "string" then managed[catalog.aliases[name] or name] = true end
-    end
-    for _, name in ipairs(payload[3]) do
-        if type(name) == "string" then system[catalog.aliases[name] or name] = true end
-    end
+    local system, trusted = {}, {}
     local probe_enabled = ctx.options.probe ~= false
-    local declared = declared_tools(payload[4], cwd, probe_enabled and "--no-global" or "--local", environments)
+    local boundary, candidate = nil, cwd
+    while absolute(candidate) and normalized(candidate) ~= normalized(home) do
+        if stat(file.join_path(candidate, ".git")) then
+            boundary = normalized(candidate)
+            break
+        end
+        candidate = parent(candidate)
+    end
+    local declared = declared_tools(payload[4], cwd, probe_enabled and "--no-global" or "--local", environments, boundary)
     if not probe_enabled then
         local output = {}
         append_declared(output, declared, {})
@@ -352,8 +341,6 @@ function PLUGIN:MiseEnv(ctx)
         for _, version in ipairs(versions) do
             if version == "system" then
                 system[identifier] = true
-            else
-                managed[identifier] = true
             end
         end
     end
@@ -418,7 +405,7 @@ function PLUGIN:MiseEnv(ctx)
     for _, identifier in ipairs(identifiers) do
         local entry = discovery[identifier]
         local root = marker_roots[identifier]
-        if not managed[identifier] and (system[identifier] or root) then
+        if declared[identifier] and system[identifier] then
             local version = get_version(identifier, entry, root, trusted, home, paths, managed_roots, watched)
             if version then
                 output[#output + 1] = identifier .. "=" .. version

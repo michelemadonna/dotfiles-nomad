@@ -137,6 +137,140 @@
     "tooltips": [
         {
             "properties": {
+                "name": "aws-version",
+                "display_mode": "always",
+                "home_enabled": true,
+                "tools": [
+                    {
+                        "name": "aws",
+                        "executable": "aws",
+                        "args": [
+                            "--version"
+                        ],
+                        "regex": "aws-cli/(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?)"
+                    },
+                    {
+                        "name": "aws-stderr",
+                        "executable": "sh",
+                        "args": ["-c", "aws --version 2>&1"],
+                        "regex": "aws-cli/(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?)"
+                    }
+                ]
+            },
+            "leading_diamond": "\ue0b6",
+            "trailing_diamond": "\ue0b4",
+            "template": "{{ if .Full }} \uf0ef {{ .Full }} {{ end }}",
+            "foreground": "p:white",
+            "background": "p:orange",
+            "type": "language",
+            "style": "diamond",
+            "tips": [
+                "aws"
+            ]
+        },
+        {
+            "properties": {
+                "name": "azure-version",
+                "display_mode": "always",
+                "home_enabled": true,
+                "tools": [
+                    {
+                        "name": "azure",
+                        "executable": "az",
+                        "args": [
+                            "version",
+                            "--output",
+                            "json"
+                        ],
+                        "regex": "\"azure-cli\"\\s*:\\s*\"(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?)\""
+                    }
+                ]
+            },
+            "leading_diamond": "\ue0b6",
+            "trailing_diamond": "\ue0b4",
+            "template": "{{ if .Full }} \uebd8 {{ .Full }} {{ end }}",
+            "foreground": "p:white",
+            "background": "p:orange",
+            "type": "language",
+            "style": "diamond",
+            "tips": [
+                "az"
+            ]
+        },
+        {
+            "properties": {
+                "name": "kubectl-version",
+                "display_mode": "always",
+                "home_enabled": true,
+                "tools": [
+                    {
+                        "name": "kubectl",
+                        "executable": "kubectl",
+                        "args": [
+                            "version",
+                            "--client"
+                        ],
+                        "regex": "Client Version:\\s*v?(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?)"
+                    }
+                ]
+            },
+            "leading_diamond": "\ue0b6",
+            "trailing_diamond": "\ue0b4",
+            "template": "{{ if .Full }} \ue81d {{ .Full }} {{ end }}",
+            "foreground": "p:white",
+            "background": "p:orange",
+            "type": "language",
+            "style": "diamond",
+            "tips": [
+                "kube",
+                "kubectl",
+                "kubectx",
+                "kubens",
+                "stern",
+                "k9s"
+            ]
+        },
+        {
+            "properties": {
+                "name": "gcloud-version",
+                "display_mode": "always",
+                "home_enabled": true,
+                "tools": [
+                    {
+                        "name": "gcloud",
+                        "executable": "gcloud",
+                        "args": [
+                            "--version"
+                        ],
+                        "regex": "Google Cloud SDK\\s+(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?)"
+                    }
+                ]
+            },
+            "leading_diamond": "\ue0b6",
+            "trailing_diamond": "\ue0b4",
+            "template": "{{ if .Full }} \uf1a0 {{ .Full }} {{ end }}",
+            "foreground": "p:white",
+            "background": "p:orange",
+            "type": "language",
+            "style": "diamond",
+            "tips": [
+                "gcloud"
+            ]
+        },
+        {
+            "leading_diamond": "\ue0b6",
+            "trailing_diamond": "\ue0b4",
+            "template": " \uf1a0 {{ .Project }}{{ if .Account }} @{{ .Account }}{{ end }}{{ if .Region }} / {{ .Region }}{{ end }} ",
+            "foreground": "p:white",
+            "background": "p:orange",
+            "type": "gcp",
+            "style": "diamond",
+            "tips": [
+                "gcloud"
+            ]
+        },
+        {
+            "properties": {
                 "display_default": true
             },
             "leading_diamond": "\ue0b6",
@@ -184,7 +318,30 @@
         },
         {
             "properties": {
-                "display_mode": "files"
+                "name": "docker-version",
+                "display_mode": "always",
+                "home_enabled": true,
+                "tools": [
+                    {
+                        "name": "docker",
+                        "executable": "docker",
+                        "args": ["--version"],
+                        "regex": "Docker version (?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?)"
+                    }
+                ]
+            },
+            "leading_diamond": "\ue0b6",
+            "trailing_diamond": "\ue0b4",
+            "template": "{{ if .Full }} \uf308 {{ .Full }} {{ end }}",
+            "foreground": "p:white",
+            "background": "p:blue",
+            "type": "language",
+            "style": "diamond",
+            "tips": ["docker", "dive", "lazydocker"]
+        },
+        {
+            "properties": {
+                "display_mode": "context"
             },
             "template": "\uf21f {{ .Context }} ",
             "leading_diamond": "\ue0b6",

@@ -1,10 +1,9 @@
 # Mise runtime prompt
 
 Oh My Posh reads `DOTSH_RUNTIMES` in a single right-prompt segment. The segment
-appears only in a project with a Mise TOML or `.tool-versions`, or in a
-subdirectory of such a project. The home directory's configuration does not
-enable it. The prompt shows installed active versions and versions explicitly
-requested by a project's Mise TOML, including lazy and missing versions.
+shows only tools declared in a project's `mise.toml` or `.tool-versions`,
+including from its subdirectories. Home and global configurations do not
+enable it or add entries. Lazy and missing versions show their requested version.
 The formatter normalizes aliases, groups runtimes and tools in alphabetical
 order, and displays each runtime and version pair once. Leaving a project
 drops its entries on the next environment refresh. Zsh still loads Mise after
@@ -12,8 +11,8 @@ the first drawing, so the first prompt can have an empty runtime segment.
 
 | Mise version | Mode |
 | --- | --- |
-| 2026.12.2 or newer | Declared tools, Mise-managed versions, explicit system runtimes, and project CLI discovery |
-| 2026.9.1 through 2026.12.1 | Declared tools and Mise-managed versions |
+| 2026.12.2 or newer | Declared tools and explicit system runtime discovery |
+| 2026.9.1 through 2026.12.1 | Declared tools |
 | Older or absent | The theme works with an empty runtime segment |
 
 The macOS/Linux installer enables the fragment when Mise and Oh My Posh are
@@ -47,16 +46,17 @@ The Mise directories respect `MISE_CONFIG_DIR` and `MISE_DATA_DIR`.
 The catalog covers the language and CLI segments in Oh My Posh v33.4.2,
 plus the Azure Functions CLI version segment. Context providers such as
 Docker contexts, Kubernetes namespaces, and cloud accounts stay in Oh My Posh.
-In an eligible project, CLI versions are shown when selected in Mise or when
-their catalog marker matches the project.
+Only tools explicitly declared in a project configuration are shown. Project
+markers such as `Dockerfile` do not independently enable a segment.
+Docker and kubectl client versions are shown in their command tooltips instead
+of this segment.
 
-Installed versions that Mise resolves take precedence. For lazy or missing
-tools, the prompt shows the requested version from an offline
+For lazy or missing tools, the prompt shows the requested version from an offline
 `mise ls --current --json` lookup. Tools without an icon show their name.
 An explicit `system` selection remains eligible for discovery on `PATH`. The Mise
 template passes the current directory and managed and system tool names to the
 Lua hook as JSON. The hook checks for a project configuration before rendering
-versions. In discovery mode it uses Mise 2026.12.2's Lua command runner to pass
+versions. For declared `system` tools it uses Mise 2026.12.2's Lua command runner to pass
 version arguments directly to absolute executable paths, with a timeout. It uses a
 shell wrapper for tools that report versions on stderr. A trusted project
 explicitly listed in `MISE_TRUSTED_CONFIG_PATHS` can also supply a cataloged

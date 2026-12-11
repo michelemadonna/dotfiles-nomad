@@ -1,5 +1,4 @@
 {%- set icons = @ICONS@ -%}
-{%- set candidates = @CANDIDATES@ -%}
 {%- set identifiers = @IDENTIFIERS@ -%}
 {%- set external = env.DOTSH_RUNTIMES | default(value="") -%}
 {%- set marker = "dotsh-discovery-v1:" -%}
@@ -9,25 +8,6 @@
 {%- set seen = [] -%}
 {%- set rendered = [] -%}
 {%- for identifier in identifiers -%}
-    {%- for name in candidates[identifier] -%}
-        {%- if tools[name] is defined -%}
-            {%- set selected = tools[name] -%}
-            {%- if selected is array -%}
-                {%- set versions = selected -%}
-            {%- else -%}
-                {%- set versions = [selected] -%}
-            {%- endif -%}
-            {%- for entry in versions -%}
-                {%- if entry.version is defined and entry.version != "system" and entry.version != "" -%}
-                    {%- set key = identifier ~ "=" ~ entry.version -%}
-                    {%- if key not in seen -%}
-                        {%- set_global seen = [...seen, key] -%}
-                        {%- set_global rendered = [...rendered, icons[identifier] ~ " " ~ entry.version] -%}
-                    {%- endif -%}
-                {%- endif -%}
-            {%- endfor -%}
-        {%- endif -%}
-    {%- endfor -%}
     {%- set prefix = identifier ~ "=" -%}
     {%- set prefix_length = prefix | length -%}
     {%- for row in external_rows -%}
