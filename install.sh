@@ -1491,18 +1491,22 @@ show_installed_tool_versions() {
 
   if [ "$use_mise" = true ]; then
     report_tool_version 'Mise' mise 1 --version
+    ui_summary_line 'Mise channel' "$mise_actual_channel"
   fi
 
   report_tool_version 'Lig' lig 1 --version
+  ui_summary_line 'Lig channel' "$lig_actual_channel"
 
   case $show_fastfetch in
     always | first-pty)
       report_tool_version 'Fastfetch' fastfetch 1 --version
+      ui_summary_line 'Fastfetch channel' "$fastfetch_actual_channel"
       ;;
   esac
 
   if [ "$prompt" = ohmyposh ]; then
     report_tool_version 'Oh My Posh' oh-my-posh 1 --version
+    ui_summary_line 'Oh My Posh channel' "$omp_actual_channel"
   fi
 
   ui_end
@@ -1539,17 +1543,17 @@ ui_summary() {
     ui_line '' ''
     ui_text "$(icon_label "$ICON_SUCCESS" 'No installation operation has been performed yet.')" "$COLOR_GREEN$COLOR_BOLD"
     ui_line '' ''
-    ui_line "$COLOR_BOLD$COLOR_GREEN" "$(icon_label "$ICON_CONTINUE" '[a] Apply this plan (default)')"
+    ui_line "$COLOR_BOLD$COLOR_GREEN" "$(icon_label "$ICON_CONTINUE" '[y] Confirm and apply this plan')"
     ui_line "$COLOR_YELLOW" "$(icon_label "$ICON_RESTART" '[r] Restart the wizard')"
     ui_line "$COLOR_RED" "$(icon_label "$ICON_QUIT" '[q] Quit and do nothing')"
     ui_show_error
     ui_end
     ui_read_key
     case $UI_KEY in
-      '' | a) return 0 ;;
+      y) return 0 ;;
       r) return 1 ;;
       q) exit 0 ;;
-      *) UI_ERROR="Unknown choice '$UI_KEY'. Press a, Enter, r, or q." ;;
+      *) UI_ERROR="Press y to confirm, r to restart, or q to quit." ;;
     esac
   done
 }
@@ -2076,14 +2080,17 @@ report_legacy_mise_artifacts() {
 install_mise() {
   mkdir -p "$HOME/.local/bin"
   if command -v mise >/dev/null 2>&1 || [ -x "$HOME/.local/bin/mise" ]; then
+    mise_actual_channel='already present (source unknown)'
     info 'Mise already installed; skipping installation'
   elif [ "$mise_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool mise; then
+    mise_actual_channel=$PACKAGE_MANAGER
     case $PACKAGE_MANAGER in
       macports) install_macports_ports mise ;;
       homebrew) brew install -y mise ;;
       apt) run_apt_get install -y mise ;;
     esac
   else
+    mise_actual_channel='official release'
     info 'Installing Mise with the official installer'
     MISE_INSTALL_PATH="$HOME/.local/bin/mise"
     export MISE_INSTALL_PATH
@@ -2099,17 +2106,22 @@ install_mise() {
 
 install_fastfetch() {
   if selected_tool_available fastfetch; then
+    fastfetch_actual_channel='already present (source unknown)'
     info 'Fastfetch already installed; skipping installation'
     link_path "$DOTFILES_DIR/fastfetch" "$HOME/.config/fastfetch"
     return 0
   fi
   if [ "$fastfetch_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool fastfetch && [ "$PACKAGE_MANAGER" = macports ]; then
+    fastfetch_actual_channel=$PACKAGE_MANAGER
     install_macports_ports fastfetch
   elif [ "$fastfetch_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool fastfetch && [ "$PACKAGE_MANAGER" = homebrew ]; then
+    fastfetch_actual_channel=$PACKAGE_MANAGER
     brew install -y fastfetch
   elif [ "$fastfetch_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool fastfetch && [ "$PACKAGE_MANAGER" = apt ]; then
+    fastfetch_actual_channel=$PACKAGE_MANAGER
     run_apt_get install -y fastfetch
   else
+    fastfetch_actual_channel='official release'
     install_fastfetch_release
   fi
   selected_tool_available fastfetch || die 'Fastfetch installation failed.'
@@ -2149,17 +2161,22 @@ install_fastfetch_release() {
 
 install_oh_my_posh() {
   if selected_tool_available oh-my-posh; then
+    omp_actual_channel='already present (source unknown)'
     info 'Oh My Posh already installed; skipping installation'
     link_path "$DOTFILES_DIR/oh-my-posh" "$HOME/.config/oh-my-posh"
     return 0
   fi
   if [ "$omp_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool oh-my-posh && [ "$PACKAGE_MANAGER" = macports ]; then
+    omp_actual_channel=$PACKAGE_MANAGER
     install_macports_ports oh-my-posh
   elif [ "$omp_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool oh-my-posh && [ "$PACKAGE_MANAGER" = homebrew ]; then
+    omp_actual_channel=$PACKAGE_MANAGER
     brew install -y oh-my-posh
   elif [ "$omp_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool oh-my-posh && [ "$PACKAGE_MANAGER" = apt ]; then
+    omp_actual_channel=$PACKAGE_MANAGER
     run_apt_get install -y oh-my-posh
   else
+    omp_actual_channel='official release'
     mkdir -p "$HOME/.local/bin"
     have bash || die 'bash is required to install Oh My Posh.'
     TEMP_PACKAGE_FILE=$(mktemp "${TMPDIR:-/tmp}/oh-my-posh-install.XXXXXX") ||
@@ -2175,17 +2192,20 @@ install_oh_my_posh() {
 
 install_lig_local() {
   if selected_tool_available lig; then
+    lig_actual_channel='already present (source unknown)'
     info 'Lig already installed; skipping installation'
     return 0
   fi
 
   if [ "$lig_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool lig; then
+    lig_actual_channel=$PACKAGE_MANAGER
     case $PACKAGE_MANAGER in
       macports) install_macports_ports lig ;;
       homebrew) brew install -y lig ;;
       apt) run_apt_get install -y lig ;;
     esac
   else
+    lig_actual_channel='official release'
     mkdir -p "$HOME/.local/bin"
     info 'Installing the latest compatible Lig release'
     curl -fsSL \
@@ -2228,24 +2248,24 @@ apply_installation() {
 
   info 'Installing Lig'
   install_lig_local
-  success 'Lig ready'
+  success "Lig ready ($lig_actual_channel)"
 
   if [ "$use_mise" = true ]; then
     info 'Preparing Mise integration'
     install_mise
-    success 'Mise ready'
+    success "Mise ready ($mise_actual_channel)"
   fi
   case $show_fastfetch in
     always | first-pty)
       info 'Installing Fastfetch'
       install_fastfetch
-      success 'Fastfetch ready'
+      success "Fastfetch ready ($fastfetch_actual_channel)"
       ;;
   esac
   if [ "$prompt" = ohmyposh ]; then
     info 'Installing Oh My Posh'
     install_oh_my_posh
-    success 'Oh My Posh ready'
+    success "Oh My Posh ready ($omp_actual_channel)"
   fi
   success 'Selected tools and configurations are ready'
   return 0

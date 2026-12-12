@@ -14,7 +14,8 @@ sh ./install.sh
 
 The wizard keeps the editor choice (`micro`, `fresh`, `vim`, or `nano`) and
 offers either Oh My Posh or the built-in minimal Zsh prompt. Zsh reads the
-selected renderer from `DOTSH_PROMPT` in the generated `.zshenv`.
+selected renderer from `DOTSH_PROMPT` in the generated `.zshenv`. After reviewing
+the plan, press `y` to start the interactive installation.
 
 For a non-interactive installation with the documented defaults:
 
@@ -167,6 +168,8 @@ During the interactive wizard, choose a preferred installation channel for
 Oh My Posh, Fastfetch, Mise, and Lig when each tool is enabled. If the selected
 package manager does not provide a tool, the installer selects its official
 release and shows that resolved channel in the pre-installation summary. The
+final report shows the channel actually used, or identifies a reused tool whose
+source is unknown. The
 same choices can be set with the four `*_INSTALL_METHOD` keys in a config file.
 fzf is no longer installed by this script; the existing Zsh fzf integration
 preference remains available for users who already have fzf.
