@@ -9,6 +9,10 @@ if [ -n "${ZSH_VERSION-}" ]; then
   export HISTFILE="$HOME/.local/state/zsh/history"
   export HISTORY_IGNORE="(cd ..|l[s]#( *)#|pwd *|exit *|date *|* --help)"
   export XDG_CACHE_HOME=${XDG_CACHE_HOME:-$HOME/.cache}
+  export XDG_CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
+  export XDG_DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
+  export XDG_BIN_HOME=${XDG_BIN_HOME:-$HOME/.local/bin}
+  export XDG_STATE_HOME=${XDG_STATE_HOME:-$HOME/.local/state}
   export ZSH_COMPDUMP=${ZSH_COMPDUMP:="$XDG_CACHE_HOME/zsh/.zcompdump-${HOST}-${ZSH_VERSION}"}
   export DOTSH_INTEL_PACKAGE_MANAGER=${DOTSH_INTEL_PACKAGE_MANAGER:-homebrew} #macports/homebrew
   export DOTSH_USE_MISE=${DOTSH_USE_MISE:=true} #true/false
@@ -29,8 +33,7 @@ if [ -n "${ZSH_VERSION-}" ]; then
   # --- CROSS-PLATFORM PATH (macOS Intel/Apple Silicon, MacPorts/Homebrew, Linux) ---
 
   typeset -U path PATH
-  # Remember the inherited PATH so a non-interactive child (e.g. a `mise exec`
-  # command) keeps its explicitly selected runtime ahead of fallback dirs.
+  # Preserve runtime precedence inherited by non-interactive children.
   typeset -a _dotsh_inherited_path
   _dotsh_inherited_path=($path)
 
@@ -79,10 +82,6 @@ if [ -n "${ZSH_VERSION-}" ]; then
   fi
   _dotsh_go_bin=${GOBIN:-${GOPATH%%:*}/bin}
   [[ $_dotsh_go_bin == /bin ]] && _dotsh_go_bin=$HOME/go/bin
-  # UV tool binaries are installed lazily, so its bin directory must stay on
-  # PATH even before it exists. Resolve it like `uv tool dir --bin` (no
-  # subprocess): UV_TOOL_BIN_DIR, XDG_BIN_HOME, XDG_DATA_HOME/../bin, then
-  # ~/.local/bin.
   if [[ -n ${UV_TOOL_BIN_DIR:-} ]]; then
     _dotsh_uv_bin=$UV_TOOL_BIN_DIR
   elif [[ -n ${XDG_BIN_HOME:-} ]]; then
@@ -92,10 +91,6 @@ if [ -n "${ZSH_VERSION-}" ]; then
   else
     _dotsh_uv_bin=$HOME/.local/bin
   fi
-  # Collapse `..` lexically: `uv tool dir --bin` reports `$XDG_DATA_HOME/../bin`
-  # when XDG_DATA_HOME is set (e.g. the default ~/.local/share), which would
-  # duplicate the already-added ~/.local/bin. `:a` is lexical and does not
-  # require the directory to exist.
   [[ -n $_dotsh_uv_bin ]] && _dotsh_uv_bin=${_dotsh_uv_bin:a}
   for _dotsh_runtime_dir in \
     "$_dotsh_go_bin" \
@@ -108,7 +103,6 @@ if [ -n "${ZSH_VERSION-}" ]; then
     [[ -n $_dotsh_runtime_dir && $_dotsh_runtime_dir != /bin && -d $_dotsh_runtime_dir ]] &&
       _dotsh_runtime_paths+=("$_dotsh_runtime_dir")
   done
-  # Keep UV's bin directory even when it does not exist yet.
   [[ -n $_dotsh_uv_bin && $_dotsh_uv_bin != /bin ]] &&
     _dotsh_runtime_paths+=("$_dotsh_uv_bin")
 
@@ -124,18 +118,10 @@ if [ -n "${ZSH_VERSION-}" ]; then
     "/usr/sbin"
     "/sbin"
   )
-  # A non-interactive shell (e.g. a `mise exec` child) keeps its inherited
-  # PATH — which carries the explicitly selected runtime — ahead of the
-  # fallback dirs added above.
   if [[ ! -o interactive ]]; then
     path=(${_dotsh_inherited_path[@]} ${path:|_dotsh_inherited_path})
   fi
   unset _dotsh_runtime_paths _dotsh_runtime_dir _dotsh_brew_prefix _dotsh_go_bin _dotsh_uv_bin _dotsh_inherited_path
-  # Mise shims.
-  # - Interactive shells drop inherited shims; native activation in .zshrc is
-  #   the only source (when DOTSH_USE_MISE is enabled).
-  # - Non-interactive shells inherit PATH unchanged by default and prepend
-  #   shims only when DOTSH_MISE_SHIMS=1 opts in.
   _dotsh_mise_shims_dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims"
   if [[ -o interactive ]]; then
     path=(${path:#"$_dotsh_mise_shims_dir"})
@@ -146,10 +132,6 @@ if [ -n "${ZSH_VERSION-}" ]; then
   
   export PATH
 
-
-
-
-
   case ${EDITOR:-} in
     vim|nano|fresh|micro) ;;
     *) EDITOR=micro ;;
@@ -157,7 +139,7 @@ if [ -n "${ZSH_VERSION-}" ]; then
   export EDITOR=${EDITOR:="micro"}
   export VISUAL="$EDITOR"
 
-  export VIMINIT='source ~/.config/vim/vimrc'
+  export VIMINIT='source $XDG_CONFIG_HOME/vim/vimrc'
 
   ## JAVA setup
   if [ -d /Library/Java/Home ];then
