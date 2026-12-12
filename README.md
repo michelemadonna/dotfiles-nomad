@@ -95,6 +95,9 @@ Homebrew on Intel is Tier 3 as of September 2026. With no CI coverage or new
 Intel binary packages, some formulae may build from source or fail. Homebrew
 plans to stop running on Intel in or after September 2027. MacPorts is the
 recommended choice for setups that need to remain in use in 2028.
+For a fresh Intel installation, this installer uses the last Intel-compatible
+revision of the official Homebrew installation script; Homebrew itself is
+installed and updated from upstream. Apple Silicon uses the current installer.
 [Homebrew Support Tiers](https://docs.brew.sh/Support-Tiers)
 
 ### Installer usage

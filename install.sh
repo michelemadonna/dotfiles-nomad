@@ -830,10 +830,19 @@ setup_homebrew() {
 
   if ! activate_homebrew; then
     have bash || die 'bash is required to install Homebrew.'
+    homebrew_installer_url=https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh
+    if [ "${MACOS_ARCH:-}" = x86_64 ]; then
+      # The last upstream installer revision before Intel support was removed.
+      homebrew_installer_url=https://raw.githubusercontent.com/Homebrew/install/df3c2556141c012eaba0453ede7a1bd4f05b824c/install.sh
+      info 'Using the last Intel-compatible official Homebrew installer'
+    fi
+    homebrew_installer=$(curl -fsSL "$homebrew_installer_url") ||
+      die 'Failed to download the Homebrew installer.'
+    [ -n "$homebrew_installer" ] || die 'The downloaded Homebrew installer is empty.'
     run_privileged \
       'cache sudo authorization for the official Homebrew installer to create and configure its default prefix' \
       /usr/bin/true
-    NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    NONINTERACTIVE=1 /bin/bash -c "$homebrew_installer"
   fi
 
   activate_homebrew || die 'Homebrew was installed but cannot be found.'
