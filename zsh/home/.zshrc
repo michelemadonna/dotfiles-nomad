@@ -7,15 +7,6 @@ if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
 fi
 builtin source "$DOTFILES_DIR/zsh/helpers/utils.zsh" || return
 
-codex() {
-	DOTSH_AGENT=1 command codex "$@"
-}
-
-alias codex-max='codex -c model_reasoning_effort=xhigh'
-alias codex-offsec='codex -c mcp_servers.kali.enabled=true'
-
-builtin source "$HOME/.config/opencode/launcher.zsh" || return
-
 # Mise: native activation, shared by interactive and AI-agent shells.
 if [[ ${DOTSH_USE_MISE:-true} == true ]] && (( $+commands[mise] )); then
 	export MISE_ACTIVATE_SHIMS=false
