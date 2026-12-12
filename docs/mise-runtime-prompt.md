@@ -59,10 +59,29 @@ command should not be assumed to provide Windows support.
 
 ## Manual external-runtime discovery
 
-Discovery is never run by shell startup or prompt hooks. The standalone
-command requires Zsh and currently recognizes only a conservative subset of
-versioned Homebrew formulae. It resolves Homebrew's mutable `opt` links to
-version-specific Cellar paths and refuses conflicting registrations.
+Discovery is a manual operation; it is never run by shell startup or prompt
+hooks. The standalone command requires Zsh. It checks versioned installations
+from Homebrew, MacPorts on macOS, APT on Linux, rustup, uv, nvm, pyenv, rbenv,
+SDKMAN, and Bun, and can inspect runtime executables found on `PATH`. Where a
+recognized manager identifies the source, new Mise links include that source
+in the version name, for example `python@3.12.2-brew`. If the source cannot be
+identified, the proposed name uses the `-external` suffix. Existing Mise
+versions without a source suffix are retained and reported as existing state;
+the command does not migrate or replace them.
+
+The implemented runtime catalog is Python, Node.js, Ruby, Java, Go, Lua, Rust,
+and Bun. Provider support is layout-specific: for example, uv provides Python
+and nvm provides Node.js; APT, MacPorts, and the usual Bun installer commonly
+use mutable paths and are therefore reported rather than linked.
+
+The command resolves manager links to their installation roots and checks the
+runtime's reported version before proposing a link. It links only roots tied
+to a specific version and with a layout that Mise can use. System package
+manager paths that may change version in place, ambiguous sources, unverified
+versions, and unsupported layouts are reported without being linked. A
+`-external` suffix identifies unknown provenance; it does not waive these
+checks. A successful `mise link` registers a runtime for Mise but does not
+select it in a project. Use `mise use` to select the linked version.
 
 ```sh
 "$DOTFILES_DIR/mise/runtime-link/dotsh-runtime-link"
@@ -72,23 +91,39 @@ version-specific Cellar paths and refuses conflicting registrations.
 "$DOTFILES_DIR/mise/runtime-link/dotsh-runtime-link" --runtime node --link
 ```
 
-The default and `--dry-run` are read-only; `--link` explicitly registers
-compatible candidates using native `mise link` and does not select them.
-Current discovery is limited to versioned Homebrew formulae for Python,
-Node.js, Ruby, Java, Go and Lua. It does not discover or link system package
-manager installations, rustup, Windows installations, or legacy dotfiles
-proxy layouts. A candidate is not proof of backend compatibility on every
-platform; check the target and test it before relying on it. Version probes
-have no per-command timeout. Stale and conflicting registrations are
-reported, not replaced or deleted. Discovery currently does not report
-architecture or the executable path separately and does not verify companion
-executables. JSON output contains one record per candidate. A record whose
-`status` is `link` also carries a `command` field: the exact shell-quoted
-`mise link` invocation that `--link` would run, with `MISE_DATA_DIR`,
-`MISE_NO_CONFIG=1` and `mise --no-config` already applied, so a project
-configuration cannot change what it targets. The field is emitted by `--json`
-and by `--dry-run --json` alike; records with any other status omit it. The
-command is data to review, not something to execute unexamined.
+The default and `--dry-run` are read-only. `--link` explicitly registers
+eligible candidates using native `mise link`; it does not select them. The
+detected source becomes part of the Mise version name (`-brew`, `-macports`,
+`-apt`, `-rustup`, `-uv`, `-nvm`, `-pyenv`, `-rbenv`, `-sdkman`, `-bun`, or
+`-external`). Homebrew, MacPorts, and APT discovery is limited to the matching
+operating system. For APT and MacPorts, a system path that does not identify a
+version-specific installation is reported because package upgrades may replace
+its contents in place. PATH discovery resolves the executable to its real
+location and uses `-external` when no supported manager owns it.
+
+The legacy discovery and probe catalogs contain more tools than this linker can
+verify. The following entries are **not yet supported** for linking; this does
+not mean they are inherently incompatible with Mise:
+`angular`, `argocd`, `aspire`, `aurelia`, `azfunc`, `bazel`, `buf`, `clang`,
+`clojure`, `cmake`, `crystal`, `dart`, `deno`, `docker`, `dotnet`, `elixir`,
+`firebase`, `flang`, `flutter`, `fortran`, `gfortran`, `ghc`, `gitversion`,
+`gpgagent`, `gradle`, `haskell`, `haxe`, `helm`, `ifx`, `julia`, `kotlin`,
+`kubectl`, `language`, `luajit`, `mojo`, `mvn`, `nbgv`, `nim`, `nix-shell`,
+`npm`, `npm:typescript`, `nx`, `ocaml`, `perl`, `php`, `pnpm`, `quasar`,
+`r`, `react`, `scala`, `sshagent`, `svelte`, `swift`, `talosctl`,
+`taskwarrior`, `tauri`, `terraform`, `timewarrior`, `ui5tooling`, `umbraco`,
+`unity`, `uno`, `unreal`, `v`, `vala`, `xmake`, `yarn`, `zig`, and `zvm`.
+Aliases in the old catalog refer to their corresponding runtime entry.
+
+Stale and conflicting registrations are reported, not replaced or deleted.
+Version probes have no per-command timeout, and the command does not verify
+every companion executable or runtime architecture. A candidate is not proof
+that the corresponding Mise backend can execute it on every platform; test
+the linked runtime with `mise exec` before relying on it. JSON output contains
+one record per candidate. A record with `status: link` also carries a
+shell-quoted `command` field showing the exact `mise link` invocation proposed
+by `--link`. The field is included in `--json` and `--dry-run --json`; treat
+the command as data to inspect before executing it.
 
 ## Runtime display
 

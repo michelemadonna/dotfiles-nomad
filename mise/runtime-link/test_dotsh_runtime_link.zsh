@@ -78,7 +78,7 @@ unset _saved_ostype _warnout
 MISE_DATA_DIR='/tmp/my data'
 DOTSH_RUNTIME_LINK_MISE='/opt/my tools/mise'
 _t_eq "link command shell-quotes paths" \
-  'MISE_DATA_DIR=/tmp/my\ data MISE_NO_CONFIG=1 /opt/my\ tools/mise --no-config link go@1.2.3 /path\ with\ space/root' \
+  'MISE_DATA_DIR=/tmp/my\ data MISE_NO_CONFIG=1 /opt/my\ tools/mise --no-config link go@1.2.3-brew /path\ with\ space/root' \
   "$(_dotsh_link_link_command go 1.2.3 '/path with space/root')"
 unset MISE_DATA_DIR DOTSH_RUNTIME_LINK_MISE
 
@@ -114,8 +114,16 @@ _run() {
     HOME="$SB_HOME" \
     XDG_DATA_HOME="$SB_XDG" \
     MISE_DATA_DIR="$SB_DATA" \
+    RUSTUP_HOME="$SB_HOME/.rustup" \
+    UV_PYTHON_INSTALL_DIR="$SB_HOME/uv-python" \
+    NVM_DIR="$SB_HOME/.nvm" \
+    PYENV_ROOT="$SB_HOME/.pyenv" \
+    RBENV_ROOT="$SB_HOME/.rbenv" \
+    SDKMAN_DIR="$SB_HOME/.sdkman" \
+    BUN_INSTALL="$SB_HOME/.bun" \
     DOTSH_LINK_HOMEBREW_PREFIXES="$SB_HB" \
     DOTSH_RUNTIME_LINK_MISE="$SB_MISE" \
+    DOTSH_LINK_SCAN_PATH="${SB_SCAN_PATH:-}" \
     FAKE_MISE_LOG="$SB_MISE_LOG" \
     PATH="$SB_PATH" \
     zsh "$SCRIPT" "$@" 2>&1 )
@@ -225,7 +233,8 @@ ln -s "$SB_ROOT/gone-goroot" "$SB_DATA/installs/go/9.9.9"             # dangling
 _run
 
 _t_has "node already linked (idempotent)" node   22.14.0 linked
-_t_has "python conflicts with managed"     python 3.11.9  conflict
+_t_has "python retains managed alongside suffixed candidate" python 3.11.9 link
+_t_contains "unsuffixed managed version reported" "existing unsuffixed version 3.11.9 preserved"
 _t_has "stale go link reported"            go     9.9.9   stale
 
 # --- integration: --link runs native mise link; --dry-run does not -----------
@@ -237,7 +246,7 @@ _run --link --runtime go
 _t_has "link marks go linked" go 1.22.5 linked
 _t_eq  "mise invoked once (4 argv lines)" "4" "$(wc -l < "$SB_MISE_LOG" 2>/dev/null | tr -d ' ')"
 _go_root="$SB_HB/Cellar/go/1.22.5"; _go_root=${_go_root:A}
-_t_eq  "mise argv correct" $'--no-config\nlink\ngo@1.22.5\n'"$_go_root" "$(cat "$SB_MISE_LOG")"
+_t_eq  "mise argv correct" $'--no-config\nlink\ngo@1.22.5-brew\n'"$_go_root" "$(cat "$SB_MISE_LOG")"
 
 # --- integration: --dry-run shows the exact shell-quoted command, no write ---
 
@@ -246,7 +255,7 @@ _seed_homebrew
 _run --dry-run --runtime go
 _go_root="$SB_HB/Cellar/go/1.22.5"; _go_root=${_go_root:A}
 _t_contains "dry-run shows exact command" \
-  "MISE_DATA_DIR=$SB_DATA MISE_NO_CONFIG=1 $SB_MISE --no-config link go@1.22.5 $_go_root"
+  "MISE_DATA_DIR=$SB_DATA MISE_NO_CONFIG=1 $SB_MISE --no-config link go@1.22.5-brew $_go_root"
 if [[ -f $SB_MISE_LOG ]]; then
   _t_fail "dry-run writes nothing" "log present"
 else
@@ -440,6 +449,77 @@ if [[ -f $SB_MISE_LOG ]]; then
 else
   _t_pass "dry-run json writes nothing"
 fi
+
+# --- provider discovery and source-specific names -----------------------------
+
+_sb_init
+_mkexe "$SB_HOME/uv-python/cpython-3.12.2-macos-x86_64/bin/python3" 'echo "Python 3.12.2"'
+_mkexe "$SB_HOME/.pyenv/versions/3.11.9/bin/python3" 'echo "Python 3.11.9"'
+_mkexe "$SB_HOME/.nvm/versions/node/v22.14.0/bin/node" 'echo "v22.14.0"'
+_mkexe "$SB_HOME/.rbenv/versions/3.3.6/bin/ruby" 'echo "ruby 3.3.6 (test)"'
+_mkexe "$SB_HOME/.sdkman/candidates/java/17.0.13-tem/bin/java" 'echo "openjdk version \"17.0.13\""'
+_mkexe "$SB_HOME/.rustup/toolchains/1.82.0-x86_64/bin/rustc" 'echo "rustc 1.82.0 (test)"'
+_mkexe "$SB_HOME/.bun/bin/bun" 'echo 1.2.3'
+_run --runtime python
+_t_has 'uv python found' python 3.12.2 link
+_t_contains 'uv suffix shown' '3.12.2-uv'
+_t_has 'pyenv python found' python 3.11.9 link
+_run --runtime node
+_t_has 'nvm node found' node 22.14.0 link
+_t_contains 'nvm suffix shown' '22.14.0-nvm'
+_run --runtime ruby
+_t_has 'rbenv ruby found' ruby 3.3.6 link
+_run --runtime java
+_t_has 'sdkman java found' java 17.0.13 link
+_run --runtime rust
+_t_has 'versioned rustup found' rust 1.82.0 link
+_run --runtime bun
+_t_has 'mutable bun is not linked' bun 1.2.3 unsupported
+
+_sb_init
+_mkexe "$SB_ROOT/external/3.12.2/bin/python3" 'echo "Python 3.12.2"'
+SB_SCAN_PATH="$SB_ROOT/external/3.12.2/bin"
+_run --runtime python --dry-run
+_t_contains 'external versioned PATH command' 'python@3.12.2-external'
+_mkexe "$SB_ROOT/mutable/bin/python3" 'echo "Python 3.12.2"'
+SB_SCAN_PATH="$SB_ROOT/mutable/bin"
+_run --runtime python
+_t_has 'mutable PATH root rejected' python 3.12.2 unsupported
+unset SB_SCAN_PATH
+
+_sb_init
+_mkexe "$SB_ROOT/foreign/1.82.0/bin/rustc" 'echo "rustc 1.82.0 (test)"'
+mkdir -p "$SB_HOME/.rustup/toolchains"
+ln -s "$SB_ROOT/foreign/1.82.0" "$SB_HOME/.rustup/toolchains/1.82.0"
+_run --runtime rust
+_t_contains 'rustup symlink root rejected' 'provider root is a mutable symlink'
+
+_sb_init
+_mkexe "$SB_ROOT/foreign/node" 'echo "v22.14.0"'
+mkdir -p "$SB_HOME/.nvm/versions/node/v22.14.0/bin"
+ln -s "$SB_ROOT/foreign/node" "$SB_HOME/.nvm/versions/node/v22.14.0/bin/node"
+_run --runtime node
+_t_has 'provider binary escaping root rejected' node v22.14.0 probe-failed
+
+_sb_init
+_mkexe "$SB_ROOT/3.12.2/python3" 'echo "Python 3.12.2"'
+SB_SCAN_PATH="$SB_ROOT/3.12.2"
+_run --runtime python
+_t_contains 'PATH binary outside bin rejected' 'not in a verified bin directory'
+unset SB_SCAN_PATH
+
+if _dotsh_provider_versioned_leaf 1.2.3.4 1.2.3 || _dotsh_provider_versioned_leaf 99.1.2.3 1.2.3; then
+  _t_fail 'version must match directory boundary' 'accepted a different version'
+else
+  _t_pass 'version must match directory boundary'
+fi
+
+_dotsh_link_records=()
+_dotsh_link_add python 3.12.2 /tmp/shared uv link ''
+_dotsh_link_add python 3.12.2 /tmp/shared pyenv link ''
+_dotsh_link_guard_ambiguous
+_t_eq 'conflicting provider attribution rejected' conflict "${_dotsh_link_records[5]}"
+_t_eq 'both ambiguous providers rejected' conflict "${_dotsh_link_records[11]}"
 
 # --- summary ------------------------------------------------------------------
 
