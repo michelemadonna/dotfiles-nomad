@@ -1,105 +1,279 @@
-# Mise runtime prompt
+# Runtimes, UV and migration
 
-Oh My Posh reads `DOTSH_RUNTIMES` in a single right-prompt segment. When it is
-unset or empty, the theme falls back to its native language and CLI version
-segments, including Node and Python virtual environments. When populated, the
-Mise segment
-shows only tools declared in a project's `mise.toml` or `.tool-versions`,
-including from its subdirectories. Home and global configurations do not
-enable it or add entries. Lazy and missing versions show their requested version.
-The formatter normalizes aliases, groups runtimes and tools in alphabetical
-order, and displays each runtime and version pair once. Leaving a project
-drops its entries on the next environment refresh. Zsh still loads Mise after
-the first drawing, so the first prompt can have an empty runtime segment.
+Mise is optional. Dotfiles configures the shell; mise selects runtime versions;
+language package managers install packages. Installing or updating dotfiles
+does not replace your mise configuration or select runtime versions.
 
-| Mise version | Mode |
-| --- | --- |
-| 2026.12.2 or newer | Declared tools and explicit system runtime discovery |
-| 2026.9.1 through 2026.12.1 | Declared tools |
-| Older or absent | Native Oh My Posh language and CLI version segments provide the fallback |
+## Shells and agents
 
-The macOS/Linux installer enables the fragment when Mise and Oh My Posh are
-selected. To update an existing checkout, run the usual installer or run
-`sh mise/runtime-prompt/install.sh` from the checkout. The installer respects
-`MISE_CONFIG_DIR` and uses Mise's normal plugin directory. Use
-`sh mise/runtime-prompt/install.sh --disable` to remove its managed link.
+Interactive Zsh uses native mise activation when `DOTSH_USE_MISE=true` and
+mise is available. It sets mise's native `MISE_ACTIVATE_SHIMS=false` for
+the interactive shell, including when a user configuration enables shims.
+Mise updates the environment as its hooks run. An
+interactive child removes the shim directory inherited from its parent.
+Native activation has a startup cost that depends on the host and its mise
+configuration. Set `DOTSH_USE_MISE=false` to leave it inactive. The native
+`--no-hook-env` option is intended for debugging and does not provide automatic
+environment updates; `--shims` changes the resolution model. Neither is used
+as a hidden performance workaround here.
 
-## Other shells and Windows
+In interactive Zsh, completion for `mise use` proposes only installed mise
+tools and their installed versions, including external installations registered
+with `mise link`. A runtime that exists only on the system PATH is not
+suggested. Completion does not restrict a manually entered `mise use` command.
 
-Install the theme from `oh-my-posh/custom.omp.json`. Use the native Mise
-activation for the shell. In Zsh, initialize Mise before Oh My Posh. In Bash,
-load Oh My Posh and then Mise so Mise prepends its refresh to `PROMPT_COMMAND`.
-Oh My Posh also needs ble.sh for the Bash right prompt. In PowerShell,
-initialize Oh My Posh first and run `mise activate pwsh | Out-String |
-Invoke-Expression` after it, so Mise's prompt wrapper can refresh the
-environment before calling Oh My Posh. In Nushell, load Mise's generated
-activation so the native environment hooks run before prompt rendering.
-
-On Windows, copy `mise/runtime-prompt/plugin` to
-`<Mise data directory>/plugins/dotsh-runtime-discovery` and copy
-`mise/runtime-prompt/generated/discovery.toml` to
-`<Mise config directory>/conf.d/dotsh-runtimes.toml`. Windows symlinks are
-optional. When updating a manual installation, replace the plugin and the
-fragment together. On older supported versions, copy the same plugin and use
-`generated/managed.toml`, which uses the plugin to check the project scope.
-The Mise directories respect `MISE_CONFIG_DIR` and `MISE_DATA_DIR`.
-
-## Discovery and maintenance
-
-The catalog covers the language and CLI segments in Oh My Posh v33.4.2,
-plus the Azure Functions CLI version segment. Context providers such as
-Docker contexts, Kubernetes namespaces, and cloud accounts stay in Oh My Posh.
-The Mise segment shows only tools explicitly declared in a project configuration.
-When it is empty, the native language and CLI version segments use their usual
-context detection. Project markers such as `Dockerfile` do not independently
-enable the Mise segment. Docker and kubectl client versions are shown in their
-command tooltips instead of this segment.
-
-The native fallback covers the language runtimes plus the CLI segments that
-report a version (Bazel, Buf, CMake, GitVersion, Gradle, Helm, Maven, Nerdbank
-GitVersioning, and similar). It intentionally omits context-only providers
-(Firebase projects, Docker contexts, Kubernetes namespaces, cloud accounts) and
-the Node package managers `npm`, `pnpm` and `yarn`, whose active tool is already
-shown by the `node` segment's package-manager icon. The generic `language`
-segment is also omitted because it needs an explicit per-project extension
-mapping. The `unity` segment reads its version from a local project file and
-only falls back to a short, bounded HTTP lookup for the C# version of Unity
-releases newer than its built-in table.
-
-For lazy or missing tools, the prompt shows the requested version from an offline
-`mise ls --current --json` lookup. Tools without an icon show their name.
-An explicit `system` selection remains eligible for discovery on `PATH`. The Mise
-template passes the current directory and managed and system tool names to the
-Lua hook as JSON. The hook checks for a project configuration before rendering
-versions. For declared `system` tools it uses Mise 2026.12.2's Lua command runner to pass
-version arguments directly to absolute executable paths, with a timeout. It uses a
-shell wrapper for tools that report versions on stderr. A trusted project
-explicitly listed in `MISE_TRUSTED_CONFIG_PATHS` can also supply a cataloged
-local tool entry. Probe results are
-cached by executable, context, and file metadata. A missing command, a failed
-probe, a timeout, or an inaccessible cache never supplies a fabricated version.
-Apple developer-tool launchers and Windows Store execution aliases are skipped.
-Discovery is bounded by the fixed catalog. The generic `language` entry has
-no arbitrary executable probe, and Unreal Editor has no automatic version
-command. Unity uses its text project-version file. On Windows, version probes
-accept native executables and cataloged Node entry points. Other wrappers
-need a usable native executable or a Mise-managed version.
-
-`runtime-icons.json` contains glyphs verified against Nerd Fonts v3.4.0.
-`runtime-aliases.json` maps Mise and asdf identifiers to canonical names.
-`runtime-discovery.json` defines paths, markers, and version commands.
-The same catalog generates the Zsh runtime probes used by `mise use`.
-They reuse matching system versions and write the exact version into the
-project configuration. Flutter is detected from installed SDK metadata to
-avoid running its bootstrap launcher during completion.
-After editing them, regenerate the artifacts with Python 3.11 or newer:
+Non-interactive Zsh normally inherits its parent's environment without
+activating mise or adding shims. When a standalone command needs a particular
+environment, use native mise, for example:
 
 ```sh
-python3 mise/runtime-prompt/generate.py
-python3 mise/runtime-prompt/generate.py --check
+mise exec python@3.13 -- python --version
+mise exec -- zsh -c 'python --version'
 ```
 
-The packaged TOML, Lua, and Zsh data are used directly at runtime. There is no
-Python dependency, external JSON mapping lookup, or global Mise cache toggle.
-The discovery plugin may launch a version probe during Mise evaluation on a
-cache miss. Oh My Posh renders only the resulting string.
+`mise env` can print a one-time environment for a script. Treat its output as
+potentially sensitive: it can include environment variable values. Neither a
+one-time environment nor `mise exec` updates itself when the child changes
+directory. Consult `mise exec --help`: depending on your mise settings, mise
+may install missing versions. Install the desired versions deliberately first
+if downloads are not wanted. With the installed mise version,
+`MISE_EXEC_AUTO_INSTALL=false mise exec ...` disables automatic installation
+for `mise exec`; check the help and settings of your installed version.
+
+For dynamic resolution in a non-interactive Zsh, opt in explicitly:
+
+```sh
+DOTSH_MISE_SHIMS=1 zsh -c 'python --version'
+```
+
+This uses mise's native shims, not a dotfiles runtime wrapper. It requires mise
+and its shims to be available. The setting affects the child, not its parent.
+Agents and MCP servers inherit their environment by default; run a server via
+`mise exec` when it needs a particular version, or opt into shims for a
+non-interactive Zsh that must switch projects dynamically. Existing agent
+optimizations are independent of mise.
+
+The dotfiles installer supports macOS and apt-based Linux. Windows users must
+configure their shell and paths separately; the Zsh integration and discovery
+command should not be assumed to provide Windows support.
+
+## Manual external-runtime discovery
+
+Discovery is never run by shell startup or prompt hooks. The standalone
+command requires Zsh and currently recognizes only a conservative subset of
+versioned Homebrew formulae. It resolves Homebrew's mutable `opt` links to
+version-specific Cellar paths and refuses conflicting registrations.
+
+```sh
+"$DOTFILES_DIR/mise/runtime-link/dotsh-runtime-link"
+"$DOTFILES_DIR/mise/runtime-link/dotsh-runtime-link" --runtime python --dry-run
+"$DOTFILES_DIR/mise/runtime-link/dotsh-runtime-link" --runtime node --json
+"$DOTFILES_DIR/mise/runtime-link/dotsh-runtime-link" --runtime node --dry-run --json
+"$DOTFILES_DIR/mise/runtime-link/dotsh-runtime-link" --runtime node --link
+```
+
+The default and `--dry-run` are read-only; `--link` explicitly registers
+compatible candidates using native `mise link` and does not select them.
+Current discovery is limited to versioned Homebrew formulae for Python,
+Node.js, Ruby, Java, Go and Lua. It does not discover or link system package
+manager installations, rustup, Windows installations, or legacy dotfiles
+proxy layouts. A candidate is not proof of backend compatibility on every
+platform; check the target and test it before relying on it. Version probes
+have no per-command timeout. Stale and conflicting registrations are
+reported, not replaced or deleted. Discovery currently does not report
+architecture or the executable path separately and does not verify companion
+executables. JSON output contains one record per candidate. A record whose
+`status` is `link` also carries a `command` field: the exact shell-quoted
+`mise link` invocation that `--link` would run, with `MISE_DATA_DIR`,
+`MISE_NO_CONFIG=1` and `mise --no-config` already applied, so a project
+configuration cannot change what it targets. The field is emitted by `--json`
+and by `--dry-run --json` alike; records with any other status omit it. The
+command is data to review, not something to execute unexamined.
+
+## Runtime display
+
+When `DOTSH_RUNTIMES` is empty, the bundled Oh My Posh theme uses its native,
+context-sensitive runtime segments. They can display system and mise-managed
+executables without a dotfiles runtime scanner. The theme still accepts the
+existing `DOTSH_RUNTIMES` value, but this refactoring does **not** populate it
+independently of mise. Existing legacy fragments can continue to set it until
+they are migrated. Native segments and the old combined segment are not
+identical: their visibility depends on Oh My Posh's project-context rules.
+
+## UV and Python
+
+`uv/uv.toml` contains the following opt-in user configuration:
+
+```toml
+python-preference = "only-system"
+python-downloads = "never"
+```
+
+When UV is already installed, the installer copies these defaults to the user
+configuration directory only if `uv.toml` is absent and `UV_CONFIG_FILE` is
+unset. It does **not** overwrite or merge a user's UV configuration. If UV is
+installed later, add the settings to your user UV configuration after checking
+its existing contents. The repository copy alone is not a global
+configuration. UV treats Python installations from external version managers,
+including mise, as system interpreters; `only-system` does not mean “mise
+only”. These settings prevent UV-managed Python downloads; install a missing
+interpreter with mise or supply another compatible system interpreter.
+
+For deterministic selection, install Python first and resolve its actual
+executable instead of assuming a platform-specific installation layout:
+
+```sh
+mise install python@3.13
+PYTHON="$(mise which --tool python@3.13 python3)"
+uv tool install --python "$PYTHON" package-name
+uvx --python "$PYTHON" package-name
+uv run --python "$PYTHON" script.py
+uv venv --python "$PYTHON"
+uv sync --python "$PYTHON"
+```
+
+For an existing project environment, inspect its interpreter as well: selecting
+a Python for a command does not by itself guarantee that every existing
+environment or installed tool has been migrated.
+
+The executable name depends on the installation: for example, some linked
+Homebrew Python installations provide `python3` but not `python`. On Windows,
+for PowerShell, try `$python = mise which --tool python@3.13 python` and pass
+`--python $python`; confirm the resolved executable exists on your platform.
+Alternatively, `mise exec python@3.13 -- uv tool install --python python3.13
+package-name` uses the child environment. Executable-name lookup depends on
+PATH ordering, so use an absolute path for deterministic selection.
+
+UV tool executables are exposed through UV's configured bin directory; use
+`uv tool dir --bin` to inspect it. `UV_TOOL_BIN_DIR`, `XDG_BIN_HOME`, and
+`XDG_DATA_HOME` can change its location. Python tools normally use their own
+virtual environment, but that environment still
+depends on the Python installation from which it was created. Native
+executables, scripts with absolute shebangs, and `/usr/bin/env` scripts have
+different dependencies; other language tools may need an appropriate runtime
+on PATH, `mise exec`, or explicit shim mode.
+This applies equally to npm, pnpm, Yarn, Bun, Cargo, Go tools, RubyGems,
+Bundler, Maven, Gradle and .NET tools: their package managers retain ownership
+of packages, and their executables do not all have the same interpreter or
+runtime requirements.
+
+Before removing or upgrading any Python installation, inspect
+`uv tool list --show-paths`, the tool environments' `pyvenv.cfg` and Python
+symlinks, and project `.venv` directories. Retain the old interpreter until
+affected environments have been recreated and verified. For a tool, inspect
+its saved installation options and use the appropriate `uv tool install
+--force --python ...` or `uv tool upgrade --python ...` for that tool; verify
+the result before deleting anything. Recreate project virtual environments
+using their project-specific dependency instructions. Neither a mise upgrade
+nor a Homebrew upgrade automatically migrates existing virtual environments.
+
+## Legacy migration
+
+Back up and inspect configuration before changing it. The old integration may
+have installed a `conf.d/dotsh-runtimes.toml` fragment, a
+`dotsh-runtime-discovery` mise plugin, cached activation files, and
+`dotsh-mise/system` proxy installations. Existing UV tools, virtual environments
+or other programs may refer to those paths. Do not remove a runtime or proxy
+until its dependents have been identified and migrated.
+
+An older installation may have linked the entire mise configuration directory
+to this checkout. In that case, edits to `mise/config.toml` in the checkout
+also affect your live configuration. The installer reports such a link and
+other legacy artifacts but does not replace the link or migrate its contents
+automatically.
+
+The old `mise/runtime-prompt/install.sh --disable` removes only the fragment
+symlink it created itself and resolves to this checkout's
+`generated/managed.toml` or `generated/discovery.toml`. It deliberately leaves
+the `dotsh-runtime-discovery` plugin link in place: a copied fragment, or a
+fragment owned by another checkout, may still depend on it. A matching name is
+not proof of ownership. Verify the link target first — a fragment or plugin
+pointing at *this* checkout's `mise/runtime-prompt/generated/…` or
+`mise/runtime-prompt/plugin` is verified managed; anything else is unknown and
+must be inspected and backed up before you unlink it manually. Do not remove a
+copied fragment, an unrelated plugin, a runtime, or user configuration. Remove
+old `DOTSH_MISE_SYSTEM_*` entries, lazy-bin settings, and associated PATH
+directives only after checking the relevant configuration is yours and its
+dependents have migrated. Use native mise selection or leave an incompatible
+runtime on the ordinary system PATH.
+
+A safe order preserves the selected runtimes throughout:
+
+```sh
+# 1. Inspect and back up. This step creates files under $HOME; it changes no
+#    Mise state. mktemp -d always produces a new empty directory, so an earlier
+#    backup is never merged into or overwritten.
+mise_config=${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}
+mise_data=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
+readlink "$mise_config"
+ls -l "$mise_config/conf.d" "$mise_data/plugins"
+mise_backup=$(mktemp -d "$HOME/mise-config-backup.XXXXXX")
+cp -Rp "$mise_config/." "$mise_backup/"
+printf 'Backup written to %s\n' "$mise_backup"
+mise ls --installed
+
+# 2. Register the same external installation natively, then verify the new
+#    link itself. `mise exec -- java` is not proof: an inherited PATH may still
+#    supply the old proxy. MISE_NO_CONFIG=1 ignores the current directory's
+#    config and conf.d, so only the explicit version is consulted.
+"$DOTFILES_DIR/mise/runtime-link/dotsh-runtime-link" --runtime java
+"$DOTFILES_DIR/mise/runtime-link/dotsh-runtime-link" --runtime java --link
+mise_tool=java@21.0.12.1  # example; substitute the exact version you linked
+MISE_NO_CONFIG=1 MISE_AUTO_INSTALL=false mise where "$mise_tool"
+java_bin=$(MISE_NO_CONFIG=1 MISE_AUTO_INSTALL=false mise which --tool "$mise_tool" java)
+"$java_bin" -version
+
+# 3. Only after step 2 verifies, simplify the configuration and remove the
+#    fragment link this integration owns. Proxy directories and runtimes stay,
+#    and the plugin link is left for manual review.
+sh "$DOTFILES_DIR/mise/runtime-prompt/install.sh" --disable
+```
+
+The backup is a new, empty directory whose path `printf` prints. The copy keeps
+symlinks and other entries inside the configuration tree instead of following
+them, and the source is only read. The backup therefore does not contain copies
+of symlink targets outside the tree; back those up separately if needed.
+Record the printed path and keep it until the migration has been verified.
+
+In step 2, `java@21.0.12.1` is illustrative: substitute the exact version and
+root reported by the discovery command. `mise where` and `mise which` only look
+up what is registered; a missing version is reported as an error rather than
+downloaded, and `MISE_AUTO_INSTALL=false` keeps any command that could install
+from doing so silently.
+
+`mise link` registers the version-specific target, not a copy, and that target
+does **not** follow Homebrew upgrades: when `brew upgrade` replaces the Cellar
+directory the registered link can go stale or dangle. Re-run the discovery
+command after upgrades and update the pin deliberately. Repeat `--runtime ruby`,
+`--runtime python` and so on for every legacy proxy entry, and keep
+`mise/config.toml` pinned to the versions you actually retain. Do not delete
+`dotsh-mise/system` or any `mise installs` entry until `uv tool list
+--show-paths`, each tool environment's `pyvenv.cfg`, and project `.venv`
+directories no longer reference it.
+
+On mise 2026.12.2, an existing Homebrew `opt/ruby/bin` PATH entry can resolve
+to the same directory as a linked Ruby. The native activation hook may then
+omit the linked bin directory as a duplicate and use the mutable `opt` entry.
+After a Homebrew upgrade, the effective Ruby can therefore differ from the
+pinned version. Check `command -v ruby`, `ruby --version`, and the linked target
+after upgrades; a version-specific link is not a permanent copy.
+
+Existing installations generate `zsh/home/.zshenv` from the repository
+template. Re-run the installer to regenerate it while retaining supported
+preferences; review its output and backups first. Stale Zsh compiled files can
+continue to load older code; rebuild the shell's caches after migration.
+
+External runtime links are not copies. Keep their version-specific targets
+installed, particularly across Homebrew upgrades. Inspect and resolve stale
+links explicitly with native mise commands; never assume a virtual environment
+will follow a changed link. Inspect `mise ls --installed` and the relevant
+installation's link target before making changes. Once a stale entry is
+positively identified as a link and its dependents have migrated,
+`mise uninstall node@24.12.0` removes that mise registration; replace the
+example with the exact installed version and review `mise uninstall --help`
+first. Do not use this command on an installation you intend to retain.
+
+Linking does not select a runtime. To select a linked version deliberately,
+use a command such as `mise use node@24.12.0` in the intended project, with
+the actual version substituted. `mise use` writes configuration, so check the
+target directory and `mise use --help` first.

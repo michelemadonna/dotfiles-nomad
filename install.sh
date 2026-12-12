@@ -1045,6 +1045,24 @@ install_base_links() {
   link_path "$DOTFILES_DIR/ripgrep" "$HOME/.config/ripgrep"
 }
 
+install_uv_defaults() {
+  # Never replace or merge a user's UV configuration. UV is optional.
+  command -v uv >/dev/null 2>&1 || return 0
+  [ -z "${UV_CONFIG_FILE:-}" ] || return 0
+  uv_config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/uv"
+  uv_config_file="$uv_config_dir/uv.toml"
+  if [ -e "$uv_config_file" ] || [ -L "$uv_config_file" ]; then
+    info "Keeping existing UV configuration: $uv_config_file"
+    return 0
+  fi
+  mkdir -p "$uv_config_dir"
+  if (set -C; cat "$DOTFILES_DIR/uv/uv.toml" >"$uv_config_file") 2>/dev/null; then
+    info "Installed UV defaults: $uv_config_file"
+  else
+    info "Could not install UV defaults; inspect $uv_config_file"
+  fi
+}
+
 set_interactive_defaults() {
   prompt=ohmyposh
   editor=micro
@@ -1094,7 +1112,7 @@ y|always|Always in eligible interactive shells
 f|first-pty|First PTY only'
   show_fastfetch=$MENU_VALUE
 
-  ask_boolean_menu 'Mise' 'Install Mise and prepare its shell caches?' y
+  ask_boolean_menu 'Mise' 'Install Mise for runtime management?' y
   use_mise=$MENU_VALUE
 
   ask_boolean_menu 'Load SSH keys' 'Try to add supported local identities to the SSH agent at Zsh startup? Choose No to leave key loading on demand with ssh-load.' n
@@ -1865,6 +1883,67 @@ install_fresh() {
   link_editor_config
 }
 
+report_legacy_mise_artifacts() {
+  # Read-only migration aid. The installer no longer creates these artifacts,
+  # but an older installation may still have them. Nothing is removed here:
+  # report the paths so they can be backed up and migrated deliberately.
+  legacy_config_root=${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}
+  legacy_data_root=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
+  legacy_artifacts=0
+
+  legacy_dotfiles=$DOTFILES_DIR
+  if legacy_dotfiles=$(CDPATH='' cd -- "$DOTFILES_DIR" 2>/dev/null && pwd -P); then :; else legacy_dotfiles=$DOTFILES_DIR; fi
+
+  if [ -L "$legacy_config_root" ]; then
+    legacy_target=$(CDPATH='' cd -- "$legacy_config_root" 2>/dev/null && pwd -P) || legacy_target=
+    case ${legacy_target:-} in
+      "$legacy_dotfiles"|"$legacy_dotfiles"/*)
+        info "Mise configuration $legacy_config_root links into $legacy_dotfiles; checkout edits are live configuration. Back it up before detaching it."
+        legacy_artifacts=1
+        ;;
+    esac
+  fi
+
+  legacy_fragment="$legacy_config_root/conf.d/dotsh-runtimes.toml"
+  if [ -L "$legacy_fragment" ]; then
+    legacy_fragment_target=$(readlink "$legacy_fragment") || legacy_fragment_target=
+    case ${legacy_fragment_target:-} in
+      "$legacy_dotfiles/mise/runtime-prompt/generated/managed.toml"|"$legacy_dotfiles/mise/runtime-prompt/generated/discovery.toml"|"$DOTFILES_DIR/mise/runtime-prompt/generated/managed.toml"|"$DOTFILES_DIR/mise/runtime-prompt/generated/discovery.toml")
+        info "Mise fragment managed by this checkout: $legacy_fragment"
+        ;;
+      *)
+        info "Unverified Mise fragment: $legacy_fragment -> ${legacy_fragment_target:-unresolved}; inspect its owner before unlinking"
+        ;;
+    esac
+    legacy_artifacts=1
+  fi
+
+  legacy_plugin="$legacy_data_root/plugins/dotsh-runtime-discovery"
+  if [ -L "$legacy_plugin" ] || [ -e "$legacy_plugin" ]; then
+    legacy_plugin_target=
+    [ -L "$legacy_plugin" ] && legacy_plugin_target=$(readlink "$legacy_plugin")
+    case ${legacy_plugin_target:-} in
+      "$legacy_dotfiles/mise/runtime-prompt/plugin"|"$DOTFILES_DIR/mise/runtime-prompt/plugin")
+        info "Mise plugin managed by this checkout: $legacy_plugin (left in place; review before unlinking)"
+        ;;
+      *)
+        info "Unverified Mise plugin: $legacy_plugin; inspect its owner before changing it"
+        ;;
+    esac
+    legacy_artifacts=1
+  fi
+
+  if [ -e "${XDG_DATA_HOME:-$HOME/.local/share}/dotsh-mise/system" ]; then
+    info "Legacy proxy installations: ${XDG_DATA_HOME:-$HOME/.local/share}/dotsh-mise/system (keep them until dependents migrate)"
+    legacy_artifacts=1
+  fi
+
+  if [ "$legacy_artifacts" = 1 ]; then
+    info 'Potential legacy Mise artifacts detected; see docs/mise-runtime-prompt.md before removing anything.'
+  fi
+  return 0
+}
+
 install_mise() {
   mkdir -p "$HOME/.local/bin"
   if command -v mise >/dev/null 2>&1 || [ -x "$HOME/.local/bin/mise" ]; then
@@ -1878,14 +1957,9 @@ install_mise() {
   PATH="$HOME/.local/bin:$PATH"
   export PATH
   command -v mise >/dev/null 2>&1 || [ -x "$HOME/.local/bin/mise" ] || return 1
-  link_path "$DOTFILES_DIR/mise" "$HOME/.config/mise"
-  if [ "$prompt" = ohmyposh ]; then
-    sh "$DOTFILES_DIR/mise/runtime-prompt/install.sh" "$(command -v mise)"
-  else
-    sh "$DOTFILES_DIR/mise/runtime-prompt/install.sh" --disable
-  fi
-  info 'Preparing Mise shell caches'
-  sh "$DOTFILES_DIR/zsh/helpers/prepare-mise-cache.sh"
+  # Mise owns its configuration. Do not replace an existing user directory or
+  # install generated prompt hooks and activation caches.
+  report_legacy_mise_artifacts
 }
 
 install_fastfetch() {
@@ -1997,6 +2071,7 @@ apply_installation() {
   success 'Generated Zsh preferences'
 
   install_base_links "$zshenv_source"
+  install_uv_defaults
   success 'Created base configuration links'
   info "Installing selected editor: $editor"
   install_editor
@@ -2013,7 +2088,7 @@ apply_installation() {
   if [ "$use_mise" = true ]; then
     info 'Preparing Mise integration'
     install_mise
-    success 'Mise, shell cache, and asdf compatibility layer ready'
+    success 'Mise ready'
   fi
   case $show_fastfetch in
     always | first-pty)

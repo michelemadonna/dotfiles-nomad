@@ -2,6 +2,10 @@
 # Skip initialization for non-interactive shells
 [[ -o interactive ]] || return
 
+if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
+	zmodload zsh/zprof
+fi
+builtin source "$DOTFILES_DIR/zsh/helpers/utils.zsh" || return
 
 codex() {
 	DOTSH_AGENT=1 command codex "$@"
@@ -12,15 +16,18 @@ alias codex-offsec='codex -c mcp_servers.kali.enabled=true'
 
 builtin source "$HOME/.config/opencode/launcher.zsh" || return
 
+# Mise: native activation, shared by interactive and AI-agent shells.
+if [[ ${DOTSH_USE_MISE:-true} == true ]] && (( $+commands[mise] )); then
+	export MISE_ACTIVATE_SHIMS=false
+	_zsh_cached_eval mise "mise activate zsh"
+fi
+
 if [[ ${DOTSH_AGENT:-0} == 1 ]]; then
 	builtin source "$DOTFILES_DIR/zsh/home/.agents_profile" || return
 	return
 fi
 
-if [[ -f ${HOME}/.dotsh-zprof-enabled ]]; then
-	zmodload zsh/zprof
-fi
-builtin source "$DOTFILES_DIR/zsh/helpers/utils.zsh" || return
+
 
 
 # >>> lig pre >>>
@@ -121,8 +128,16 @@ path=("./local/bin" "$HOME/.local/bin" $path)
 export PATH
 fpath=("$ZSH_CUSTOM_COMP_DIR" $fpath)
 
-# A nested shell can inherit runtime text for the parent shell's directory.
-unset DOTSH_RUNTIMES
+# Mise `use` completion: propose only installed runtimes/versions; the native
+# completer handles every other subcommand and flag. Sourced after the deferred
+# compinit so `compdef` is live and `_mise` is already autoloadable.
+if [[ ${DOTSH_USE_MISE:-true} == true ]] && (( $+commands[mise] )); then
+	if (( $+functions[zsh-defer] )); then
+		zsh-defer source "$DOTFILES_DIR/zsh/helpers/mise-use-completion.zsh"
+	else
+		builtin source "$DOTFILES_DIR/zsh/helpers/mise-use-completion.zsh"
+	fi
+fi
 
 # Render Oh My Posh updates while ZLE is idle.
 if [[ ${DOTSH_PROMPT:-} == ohmyposh ]] && (( $+commands[oh-my-posh] )); then
@@ -164,29 +179,6 @@ if [[ ${DOTSH_PROMPT:-} == ohmyposh ]] && (( $+commands[oh-my-posh] )); then
 	fi
 else
 		_dotsh_omp_initial_prompt
-fi
-
-# Mise: Activation, completions, and asdf compatibility after the first prompt.
-if [[ ${DOTSH_USE_MISE:-true} == true ]] && (( $+commands[mise] )); then
-	_zsh_load_mise() {
-		(( ${_zsh_mise_loaded:-0} )) && return 0
-		local previous_runtimes=${DOTSH_RUNTIMES-}
-		builtin source "$DOTFILES_DIR/zsh/helpers/mise.zsh" || return
-		typeset -gi _zsh_mise_loaded=1
-		if (( _DOTSH_MISE_CONTEXT_ACTIVE )); then
-			_dotsh_mise_precmd_hook || return
-		fi
-		# Deferred precmd hooks skip Oh My Posh while ZLE is already editing.
-		if [[ ${DOTSH_RUNTIMES-} != $previous_runtimes ]] &&
-			 (( $+functions[_dotsh_omp_exec_prompt] )) && zle; then
-			_dotsh_omp_request_prompt
-		fi
-	}
-	if (( $+functions[zsh-defer] )); then
-		zsh-defer -m -p -t 0.01 _zsh_load_mise
-	else
-		_zsh_load_mise
-	fi
 fi
 
 

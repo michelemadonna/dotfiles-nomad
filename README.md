@@ -163,9 +163,10 @@ retained, while configuration generation and links still run. Lig's release
 installer selects a compatible macOS or Linux asset for the current
 architecture and verifies its checksum.
 
-The Oh My Posh theme can display active Mise runtimes and installed project
-CLI versions. See the [runtime prompt guide](docs/mise-runtime-prompt.md)
-for shell setup, Windows, and version requirements.
+Mise is optional. Interactive shells can use its native activation; standalone
+commands can use `mise exec` or explicitly opt in to shims. See the
+[runtime guide](docs/mise-runtime-prompt.md) for UV, runtime discovery,
+prompt behavior, agent environments, and migration from the legacy integration.
 
 ## Docker demo
 

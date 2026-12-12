@@ -1,16 +1,27 @@
 #!/bin/sh
-# Install a packaged fragment for the current Mise. The main installer invokes this.
+# Legacy helper: install the packaged runtime-discovery fragment and plugin.
+# The current installer no longer calls this. `--disable` removes only the
+# fragment symlink it created; the plugin link is left in place for manual
+# review, because a copied or otherwise unmanaged fragment may still need it.
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 config_root=${MISE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/mise}
 target="$config_root/conf.d/dotsh-runtimes.toml"
+data_root=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
+plugin="$data_root/plugins/dotsh-runtime-discovery"
 
 if [ "${1:-}" = --disable ]; then
+  # Remove only the fragment link this script created. Never remove a copied
+  # fragment, the plugin, a runtime, or user configuration: a managed-looking
+  # name is not proof of ownership, and the plugin may still be required.
   if [ -L "$target" ]; then
     case $(readlink "$target") in
       "$root/generated/managed.toml"|"$root/generated/discovery.toml") rm "$target" ;;
     esac
+  fi
+  if [ -L "$plugin" ] || [ -e "$plugin" ]; then
+    printf 'Left Mise plugin in place: %s\n' "$plugin" >&2
   fi
   exit 0
 fi
@@ -41,8 +52,6 @@ if [ -e "$target" ] || [ -L "$target" ]; then
   fi
 fi
 
-data_root=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
-plugin="$data_root/plugins/dotsh-runtime-discovery"
 if [ -L "$plugin" ] && [ "$(readlink "$plugin")" = "$root/plugin" ]; then
   :
 elif [ -e "$plugin" ] || [ -L "$plugin" ]; then

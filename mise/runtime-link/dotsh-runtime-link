@@ -1,0 +1,519 @@
+#!/usr/bin/env zsh
+# dotsh-runtime-link — standalone, manually invoked discovery and native
+# `mise link` of externally installed runtimes.
+#
+# Provider (only one, deliberately narrow):
+#   Homebrew versioned formulae, resolved to their canonical, version-specific
+#   Cellar install directory. Nothing on $PATH is ever scanned or executed.
+#
+# Prefix resolution (in order):
+#   1. DOTSH_LINK_HOMEBREW_PREFIXES (explicit override, e.g. for tests):
+#      a colon-separated list of prefixes (PATH-style), so individual paths may
+#      contain spaces.
+#   2. HOMEBREW_PREFIX (native Homebrew configuration): a single prefix, kept
+#      atomic even when it contains spaces.
+#   3. Documented platform fallbacks (/opt/homebrew or /usr/local on macOS,
+#      /home/linuxbrew/.linuxbrew on Linux), used only when their `opt`
+#      directory exists. If no prefix can be determined, the absence is
+#      reported on stderr instead of claiming a broad discovery.
+#
+# Safety invariants:
+#   * The mutable `/opt/<formula>@<hint>` symlink is resolved (`:A`) to its
+#     canonical Cellar root and that root must live under `<prefix>/Cellar/`.
+#     A symlink that resolves anywhere else (or a non-symlink) is unsupported.
+#   * The exact version is probed by running the fixed cataloged version
+#     command on the actual binary at that Cellar root, and it must equal the
+#     Cellar directory's version component. The version is never inferred from
+#     the formula hint or a synthetic directory name.
+#   * This repository's `dotsh-mise/system` proxy layout (symlink farms that
+#     re-point at Cellar binaries) and any other artificial/legacy layouts are
+#     never registered.
+#
+# Usage:
+#   dotsh-runtime-link [--runtime RUNTIME]... [--link] [--dry-run] [--json]
+#
+# Exit status: 0 on success, 1 if a requested link failed, 2 on usage errors.
+#
+# Limitations:
+#   * Only Homebrew versioned formulae for the cataloged runtimes are handled
+#     (python node ruby java go lua). Other runtimes, non-Homebrew providers,
+#     `/usr/local/go`, JDK bundles, rustup toolchains and frameworks are out of
+#     scope. A root that cannot be verified as a trusted, version-specific
+#     Cellar install is reported as `unsupported` and never linked.
+#   * Stale links (target directory gone) are reported but never removed.
+#   * Conflicting versions are never overwritten (no --force).
+#   * Version probes are immediate `--version`-style queries with no timeout.
+#   * Only the primary runtime executable is probed for its version. The link
+#     registers the whole Cellar root; companion executables (pip, javac,
+#     cargo, …) are not enumerated or verified, and no architecture is detected
+#     or recorded (the root is arch-specific only via its arch-specific prefix).
+#   * Backend compatibility is validated only at the `mise link` level: the
+#     symlink creation succeeds for the cataloged tools. Whether mise can
+#     actually execute the linked tool through its shims/`mise exec`, and
+#     whether each core backend's expected bin layout matches the linked root,
+#     is NOT validated and is not claimed here.
+
+emulate -L zsh
+setopt localoptions extendedglob
+
+typeset -g _dotsh_link_version_re='[0-9]+(\.[0-9]+){1,3}([+-][A-Za-z0-9][A-Za-z0-9.+-]*)?'
+
+# Cataloged runtimes: name -> space-separated probe binaries and arguments.
+typeset -gA _dotsh_link_bins _dotsh_link_args
+_dotsh_link_bins=(
+  python 'python3 python'
+  node   'node'
+  ruby   'ruby'
+  java   'java'
+  go     'go'
+  lua    'lua'
+)
+_dotsh_link_args=(
+  python '--version'
+  node   '--version'
+  ruby   '--version'
+  java   '-version'
+  go     'version'
+  lua    '-v'
+)
+
+# Homebrew versioned formulae.
+#   formula: base formula name (opt/<formula>@<hint>)
+#   min:     minimum numeric components in @hint to be version-specific
+#            (rejects alias formulae such as `python@3`)
+#   binsub:  bin directory relative to the Cellar root
+#   rootsub: install-root subdirectory relative to the Cellar root
+typeset -gA _dotsh_link_formula _dotsh_link_min _dotsh_link_binsub _dotsh_link_rootsub
+_dotsh_link_formula=( python python  node node  ruby ruby  java openjdk  go go  lua lua )
+_dotsh_link_min=( python 2  node 1  ruby 2  java 1  go 2  lua 2 )
+_dotsh_link_binsub=( python bin  node bin  ruby bin  java 'libexec/openjdk.jdk/Contents/Home/bin'  go bin  lua bin )
+_dotsh_link_rootsub=( python ''  node ''  ruby ''  java 'libexec/openjdk.jdk/Contents/Home'  go ''  lua '' )
+
+# Flat record array: six elements per record (runtime version root source status detail).
+typeset -ga _dotsh_link_records _dotsh_link_prefixes
+
+_dotsh_link_add() { _dotsh_link_records+=( "$1" "$2" "$3" "$4" "$5" "$6" ) }
+
+# --- path resolution ---------------------------------------------------------
+
+_dotsh_link_data_dir() {
+  [[ -n ${MISE_DATA_DIR:-} ]] && print -r -- "${MISE_DATA_DIR}" && return
+  print -r -- "${XDG_DATA_HOME:-$HOME/.local/share}/mise"
+}
+
+_dotsh_link_homebrew_prefixes() {
+  emulate -L zsh
+  # Resolves the list of Homebrew prefixes into the global array
+  # _dotsh_link_prefixes. Prefix paths are kept atomic so spaces survive.
+  # Returns 0 if at least one prefix was found, 1 otherwise.
+  local -a out=()
+  local p
+  if [[ -n ${DOTSH_LINK_HOMEBREW_PREFIXES:-} ]]; then
+    # Explicit override: colon-separated list (PATH-style). Empty elements
+    # (leading/trailing/doubled colons) are dropped.
+    out=("${(@s.:.)DOTSH_LINK_HOMEBREW_PREFIXES}")
+    out=("${(@)out:#}")
+  elif [[ -n ${HOMEBREW_PREFIX:-} ]]; then
+    # Native Homebrew configuration: a single prefix, kept atomic even when it
+    # contains spaces.
+    out=("$HOMEBREW_PREFIX")
+  else
+    local -a guesses
+    case $OSTYPE in
+      darwin*)
+        case ${CPUTYPE:-} in arm64|aarch64) guesses=(/opt/homebrew /usr/local) ;; *) guesses=(/usr/local /opt/homebrew) ;; esac
+        ;;
+      linux*) guesses=(/home/linuxbrew/.linuxbrew) ;;
+      *) guesses=() ;;
+    esac
+    for p in "${guesses[@]}"; do
+      [[ -d $p/opt ]] && { out+=("$p"); break }
+    done
+  fi
+  _dotsh_link_prefixes=("${out[@]}")
+  (( ${#out} )) || return 1
+  return 0
+}
+
+# --- version extraction ------------------------------------------------------
+
+_dotsh_link_parse_version() {
+  emulate -L zsh
+  setopt localoptions extendedglob
+  local runtime=$1 out=$2 line value
+  local -a match
+  value=''
+  case $runtime in
+    python) value=${out#*$'Python '} ;;
+    node)   line=${out%%$'\n'*}; value=${line#v} ;;
+    ruby)
+      line=${out%%$'\n'*}
+      [[ $line == 'ruby '* ]] || return 1
+      value=${line#ruby }; value=${${value%% *}%p<->}
+      ;;
+    go)     value=${out#*$'go version go'} ;;
+    lua)    value=${out#*$'Lua '} ;;
+    java)
+      line=${out%%$'\n'*}
+      if [[ $line == *'version "'* ]]; then
+        value=${${line#*'version "'}%%'"'*}
+      else
+        value=${${line#*$'version '}%% *}
+      fi
+      [[ $value == 1.8.0_<->* ]] && value=8.0.${value#1.8.0_}
+      ;;
+    *) return 1 ;;
+  esac
+  value=${value%%[[:space:]]*}
+  [[ $value =~ "^v?(${_dotsh_link_version_re})$" ]] || return 1
+  print -r -- "$match[1]"
+}
+
+# Probe the exact version at a verified bin directory (bounded, read-only).
+# Result is returned through _dotsh_link_probe_result (version) and
+# _dotsh_link_probe_detail (first output line of the last attempted binary)
+# because command substitution would run this in a subshell and lose the
+# diagnostics. Returns 0 on success, 1 if no binary yields a parseable version.
+typeset -g _dotsh_link_probe_result=''
+typeset -g _dotsh_link_probe_detail=''
+_dotsh_link_probe() {
+  emulate -L zsh
+  local runtime=$1 bindir=$2
+  local -a bins=(${=_dotsh_link_bins[$runtime]}) args=(${=_dotsh_link_args[$runtime]})
+  local bin output version
+  _dotsh_link_probe_result=''; _dotsh_link_probe_detail=''
+  for bin in "${bins[@]}"; do
+    [[ -x "$bindir/$bin" ]] || continue
+    output=$( cd / && /usr/bin/env -i HOME="$HOME" LC_ALL=C "$bindir/$bin" "${args[@]}" 2>&1 ) || continue
+    _dotsh_link_probe_detail=${output%%$'\n'*}
+    version=$(_dotsh_link_parse_version "$runtime" "$output") || continue
+    _dotsh_link_probe_result=$version
+    return 0
+  done
+  return 1
+}
+
+# --- installed-state inspection ---------------------------------------------
+
+_dotsh_link_lookup() {
+  emulate -L zsh
+  local runtime=$1 data=$2 version=$3 entry="$data/installs/$runtime/$version" link
+  [[ -e $entry || -L $entry ]] || { print -r -- none; return 0 }
+  if [[ -L $entry ]]; then
+    link=$(readlink "$entry")
+    [[ $link == /* ]] && { print -r -- "link:${link:A}"; return 0 }
+    print -r -- "alias:$link"
+  else
+    print -r -- managed
+  fi
+}
+
+_dotsh_link_classify() {
+  emulate -L zsh
+  local runtime=$1 version=$2 root=$3 source=$4
+  local data=$(_dotsh_link_data_dir) state
+  state=$(_dotsh_link_lookup "$runtime" "$data" "$version")
+  case $state in
+    none)    _dotsh_link_add "$runtime" "$version" "$root" "$source" link '' ;;
+    managed) _dotsh_link_add "$runtime" "$version" "$root" "$source" conflict 'managed install already present' ;;
+    alias:*) _dotsh_link_add "$runtime" "$version" "$root" "$source" conflict 'version alias present' ;;
+    link:*)
+      if [[ $state == "link:${root:A}" ]]; then
+        _dotsh_link_add "$runtime" "$version" "$root" "$source" linked 'already linked'
+      else
+        _dotsh_link_add "$runtime" "$version" "$root" "$source" conflict "already linked to ${state#link:}"
+      fi
+      ;;
+  esac
+}
+
+_dotsh_link_enumerate_stale() {
+  emulate -L zsh
+  local runtime=$1 data=$2 dir="$data/installs/$runtime" entry link
+  [[ -d $dir ]] || return 0
+  for entry in "$dir"/*(N); do
+    [[ -L $entry ]] || continue
+    link=$(readlink "$entry")
+    [[ $link == /* ]] || continue
+    [[ -e $entry ]] && continue
+    _dotsh_link_add "$runtime" "${entry:t}" "$link" link stale 'link target no longer exists'
+  done
+}
+
+# Deduplicate candidate records by (runtime, version, root, source), keeping
+# the first. Distinct opt symlinks can resolve to the same Cellar root; those
+# must not produce duplicate link attempts or duplicate output rows.
+#
+# The composite key is joined with `|`. This is unambiguous: runtime is a
+# catalog key and version matches the version regex (neither contains `|`),
+# source is `homebrew`/`link`, and `root` (the only field that may contain
+# `|`) sits in a fixed position between those `|`-free fields.
+_dotsh_link_dedupe() {
+  emulate -L zsh
+  local -A seen
+  local -a out=()
+  local -i n=${#_dotsh_link_records} i
+  local key
+  for (( i=1; i<=n; i+=6 )); do
+    key="${_dotsh_link_records[$i]}|${_dotsh_link_records[$i+1]}|${_dotsh_link_records[$i+2]}|${_dotsh_link_records[$i+3]}"
+    [[ -n ${seen[$key]:-} ]] && continue
+    seen[$key]=1
+    out+=( "${_dotsh_link_records[$i]}" "${_dotsh_link_records[$i+1]}" \
+           "${_dotsh_link_records[$i+2]}" "${_dotsh_link_records[$i+3]}" \
+           "${_dotsh_link_records[$i+4]}" "${_dotsh_link_records[$i+5]}" )
+  done
+  _dotsh_link_records=("${out[@]}")
+}
+
+# Guard against ambiguous candidates: when two or more distinct Cellar roots
+# advertise the same runtime+version, none is safe to auto-link. Mark every
+# such record as a conflict so mise is never invoked for any of them.
+_dotsh_link_guard_ambiguous() {
+  emulate -L zsh
+  local -A seen_root rootlist rv_count
+  local -i n=${#_dotsh_link_records} i
+  local rv key root
+  for (( i=1; i<=n; i+=6 )); do
+    [[ ${_dotsh_link_records[$i+4]} == link ]] || continue
+    rv="${_dotsh_link_records[$i]}|${_dotsh_link_records[$i+1]}"
+    root=${_dotsh_link_records[$i+2]}
+    key="$rv|$root"
+    [[ -n ${seen_root[$key]:-} ]] && continue
+    seen_root[$key]=1
+    rv_count[$rv]=$(( ${rv_count[$rv]:-0} + 1 ))
+    rootlist[$rv]+="${rootlist[$rv]:+ }${(q)root}"
+  done
+  for (( i=1; i<=n; i+=6 )); do
+    [[ ${_dotsh_link_records[$i+4]} == link ]] || continue
+    rv="${_dotsh_link_records[$i]}|${_dotsh_link_records[$i+1]}"
+    (( ${rv_count[$rv]:-0} > 1 )) || continue
+    _dotsh_link_records[$i+4]=conflict
+    _dotsh_link_records[$i+5]="ambiguous: version ${_dotsh_link_records[$i+1]} offered at multiple roots: ${rootlist[$rv]}"
+  done
+}
+
+# --- discovery (Homebrew Cellar, version-specific) ---------------------------
+
+_dotsh_link_discover() {
+  emulate -L zsh
+  setopt localoptions extendedglob
+  local runtime=$1
+  local -a prefixes=("${_dotsh_link_prefixes[@]}")
+  local formula=${_dotsh_link_formula[$runtime]} min=${_dotsh_link_min[$runtime]}
+  local binsub=${_dotsh_link_binsub[$runtime]} rootsub=${_dotsh_link_rootsub[$runtime]}
+  local prefix optdir hint cellar cellar_version root bindir version comps
+  local -a parts
+  for prefix in "${prefixes[@]}"; do
+    [[ -d $prefix/opt ]] || continue
+    for optdir in "$prefix/opt/$formula@"*(N-/); do
+      hint=${${optdir:t}#${formula}@}
+      [[ $hint == [0-9]##(.[0-9]##)# ]] || continue
+      parts=(${(s:.:)hint})
+      (( ${#parts} >= min )) || continue
+
+      # Resolve the mutable /opt symlink to its canonical Cellar root.
+      cellar=${optdir:A}
+      # Trusted provider only: must be a two-level Cellar install dir.
+      [[ $cellar == ${prefix:A}/Cellar/*/* ]] || {
+        _dotsh_link_add "$runtime" "$hint" "${optdir:A}" homebrew unsupported "resolves outside <prefix>/Cellar"
+        continue
+      }
+      cellar_version=${cellar:t}
+      [[ $cellar_version =~ "^${_dotsh_link_version_re}$" ]] || {
+        _dotsh_link_add "$runtime" "$hint" "$cellar" homebrew unsupported "Cellar path has no version component"
+        continue
+      }
+
+      root="$cellar"; bindir="$cellar/$binsub"
+      [[ -n $rootsub ]] && root="$cellar/$rootsub"
+      [[ -d $bindir ]] || {
+        _dotsh_link_add "$runtime" "$hint" "$root" homebrew unsupported "no bin directory at Cellar root"
+        continue
+      }
+
+      # Exact version comes from the actual binary, not the directory name.
+      if _dotsh_link_probe "$runtime" "$bindir"; then
+        version=$_dotsh_link_probe_result
+      else
+        local pd='could not determine actual version' probe_line=${_dotsh_link_probe_detail}
+        probe_line=${probe_line//[$'\t'$'\n']/ }
+        [[ -n $probe_line ]] && pd+=" (probe output: $probe_line)"
+        _dotsh_link_add "$runtime" "$hint" "$root" homebrew probe-failed "$pd"
+        continue
+      fi
+      [[ $version == "$cellar_version" ]] || {
+        _dotsh_link_add "$runtime" "$version" "$root" homebrew unsupported "probed $version != Cellar version $cellar_version"
+        continue
+      }
+
+      _dotsh_link_classify "$runtime" "$version" "$root" homebrew
+    done
+  done
+}
+
+# --- linking -----------------------------------------------------------------
+
+# Print the exact shell-quoted command that `--link` would run for a record.
+_dotsh_link_link_command() {
+  emulate -L zsh
+  local runtime=$1 version=$2 root=$3 spec="$1@$2"
+  local data=$(_dotsh_link_data_dir) mise=${DOTSH_RUNTIME_LINK_MISE:-mise}
+  print -r -- "MISE_DATA_DIR=${(q)data} MISE_NO_CONFIG=1 ${(q)mise} --no-config link ${(q)spec} ${(q)root}"
+}
+
+_dotsh_link_perform() {
+  emulate -L zsh
+  local runtime=$1 version=$2 root=$3 data=$4
+  local mise=${DOTSH_RUNTIME_LINK_MISE:-mise} out detail st
+  out=$(MISE_DATA_DIR="$data" MISE_NO_CONFIG=1 command "$mise" --no-config link "$runtime@$version" "$root" 2>&1)
+  st=$?
+  (( st == 0 )) && { print -r -- ''; return 0 }
+  detail=${out%%$'\n'*}
+  detail=${detail//[$'\t'$'\n']/ }
+  [[ -n $detail ]] || detail="mise link exited $st"
+  print -r -- "$detail"
+  return 1
+}
+
+# --- output ------------------------------------------------------------------
+
+_dotsh_link_json_escape() {
+  emulate -L zsh
+  local out=${1//\\/\\\\}
+  out=${out//\"/\\\"}
+  out=${out//$'\n'/\\n}
+  out=${out//$'\r'/\\r}
+  out=${out//$'\t'/\\t}
+  print -r -- "$out"
+}
+
+_dotsh_link_emit_json() {
+  emulate -L zsh
+  local -i n=${#_dotsh_link_records} i
+  local runtime version root source state detail jv jr jd cmd jc first=1
+  print -r -- '['
+  for (( i=1; i<=n; i+=6 )); do
+    runtime=${_dotsh_link_records[$i]}; version=${_dotsh_link_records[$i+1]}
+    root=${_dotsh_link_records[$i+2]}; source=${_dotsh_link_records[$i+3]}
+    state=${_dotsh_link_records[$i+4]}; detail=${_dotsh_link_records[$i+5]}
+    jv=$(_dotsh_link_json_escape "$version"); jr=$(_dotsh_link_json_escape "$root"); jd=$(_dotsh_link_json_escape "$detail")
+    (( first )) || print -r -- ','
+    if [[ $state == link ]]; then
+      cmd=$(_dotsh_link_link_command "$runtime" "$version" "$root")
+      jc=$(_dotsh_link_json_escape "$cmd")
+      print -rn -- "  {\"runtime\":\"$runtime\",\"version\":\"$jv\",\"root\":\"$jr\",\"source\":\"$source\",\"status\":\"$state\",\"detail\":\"$jd\",\"command\":\"$jc\"}"
+    else
+      print -rn -- "  {\"runtime\":\"$runtime\",\"version\":\"$jv\",\"root\":\"$jr\",\"source\":\"$source\",\"status\":\"$state\",\"detail\":\"$jd\"}"
+    fi
+    first=0
+  done
+  (( n )) && print -r -- ''
+  print -r -- ']'
+}
+
+_dotsh_link_emit_human() {
+  emulate -L zsh
+  local -i n=${#_dotsh_link_records} i
+  local runtime version root source state detail
+  for (( i=1; i<=n; i+=6 )); do
+    runtime=${_dotsh_link_records[$i]}; version=${_dotsh_link_records[$i+1]}
+    root=${_dotsh_link_records[$i+2]}; source=${_dotsh_link_records[$i+3]}
+    state=${_dotsh_link_records[$i+4]}; detail=${_dotsh_link_records[$i+5]}
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$runtime" "$version" "$source" "$state" "$root" "$detail"
+  done
+}
+
+# Dry-run human output: the exact proposed `mise link` command for each
+# linkable record, plus the tabular line for every other record (skip reason).
+_dotsh_link_emit_dry_run() {
+  emulate -L zsh
+  local -i n=${#_dotsh_link_records} i
+  local runtime version root source state detail
+  for (( i=1; i<=n; i+=6 )); do
+    runtime=${_dotsh_link_records[$i]}; version=${_dotsh_link_records[$i+1]}
+    root=${_dotsh_link_records[$i+2]}; source=${_dotsh_link_records[$i+3]}
+    state=${_dotsh_link_records[$i+4]}; detail=${_dotsh_link_records[$i+5]}
+    if [[ $state == link ]]; then
+      _dotsh_link_link_command "$runtime" "$version" "$root"
+    else
+      printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$runtime" "$version" "$source" "$state" "$root" "$detail"
+    fi
+  done
+}
+
+# --- main --------------------------------------------------------------------
+
+_dotsh_link_usage() {
+  print -r -- 'Usage: dotsh-runtime-link [--runtime RUNTIME]... [--link] [--dry-run] [--json]'
+  print -r -- ''
+  print -r -- 'Discover Homebrew Cellar runtimes at version-specific roots and optionally link them.'
+  print -r -- 'Default is read-only discovery; nothing is written without --link.'
+}
+
+_dotsh_link_main() {
+  emulate -L zsh
+  setopt localoptions extendedglob
+  local -a runtimes=()
+  local link=0 dry=0 json=0 arg runtime
+  local -i link_failed=0
+  while (( $# )); do
+    arg=$1; shift
+    case $arg in
+      --runtime)   (( $# )) || { print -ru2 -- 'dotsh-runtime-link: --runtime needs a value'; return 2 }
+                   runtimes+=("$1"); shift ;;
+      --runtime=*) runtimes+=("${arg#*=}") ;;
+      --link) link=1 ;;
+      --dry-run) dry=1 ;;
+      --json) json=1 ;;
+      -h|--help) _dotsh_link_usage; return 0 ;;
+      *) print -ru2 -- "dotsh-runtime-link: unknown option: $arg"; return 2 ;;
+    esac
+  done
+
+  (( ${#runtimes} )) || runtimes=(${(k)_dotsh_link_bins})
+  for runtime in "${runtimes[@]}"; do
+    [[ -n ${_dotsh_link_bins[$runtime]} ]] || { print -ru2 -- "dotsh-runtime-link: unknown runtime: $runtime"; return 2 }
+  done
+  runtimes=(${(u)runtimes}); runtimes=(${(o)runtimes})
+
+  _dotsh_link_records=()
+  local data=$(_dotsh_link_data_dir)
+  _dotsh_link_homebrew_prefixes || \
+    print -ru2 -- 'dotsh-runtime-link: no Homebrew prefix found; set HOMEBREW_PREFIX or DOTSH_LINK_HOMEBREW_PREFIXES'
+
+  for runtime in "${runtimes[@]}"; do
+    _dotsh_link_discover "$runtime"
+    _dotsh_link_enumerate_stale "$runtime" "$data"
+  done
+  _dotsh_link_dedupe
+  _dotsh_link_guard_ambiguous
+
+  if (( link && ! dry )); then
+    local -i n=${#_dotsh_link_records} i
+    local version root source err
+    for (( i=1; i<=n; i+=6 )); do
+      [[ ${_dotsh_link_records[$i+4]} == link ]] || continue
+      runtime=${_dotsh_link_records[$i]}; version=${_dotsh_link_records[$i+1]}
+      root=${_dotsh_link_records[$i+2]}; source=${_dotsh_link_records[$i+3]}
+      if err=$(_dotsh_link_perform "$runtime" "$version" "$root" "$data"); then
+        _dotsh_link_records[$i+4]=linked; _dotsh_link_records[$i+5]='linked via mise'
+      else
+        _dotsh_link_records[$i+4]=error; _dotsh_link_records[$i+5]=$err
+        link_failed=1
+      fi
+    done
+  fi
+
+  if (( json )); then
+    _dotsh_link_emit_json
+  elif (( dry )); then
+    _dotsh_link_emit_dry_run
+  else
+    _dotsh_link_emit_human
+  fi
+  return $link_failed
+}
+
+if [[ ${ZSH_EVAL_CONTEXT:-toplevel} != *:file* ]]; then
+  _dotsh_link_main "$@"
+fi
