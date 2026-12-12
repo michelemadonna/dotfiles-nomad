@@ -40,6 +40,10 @@ EDITOR=micro
 SHOW_FASTFETCH=first-pty
 USE_MISE=true
 USE_FZF=true
+OMP_INSTALL_METHOD=package-manager
+FASTFETCH_INSTALL_METHOD=package-manager
+MISE_INSTALL_METHOD=package-manager
+LIG_INSTALL_METHOD=package-manager
 LOAD_SSH_KEY=false
 SHOW_SSH_KEY=false
 ASKPASS_REQUIRE=false
@@ -54,6 +58,7 @@ Allowed values:
 | `EDITOR` | `micro`, `fresh`, `vim`, `nano` |
 | `SHOW_FASTFETCH` | `always`, `first-pty`, `never` |
 | `USE_MISE`, `USE_FZF` | `true`, `false` |
+| `OMP_INSTALL_METHOD`, `FASTFETCH_INSTALL_METHOD`, `MISE_INSTALL_METHOD`, `LIG_INSTALL_METHOD` | `package-manager`, `official-release` |
 | `LOAD_SSH_KEY`, `SHOW_SSH_KEY`, `ASKPASS_REQUIRE` | `true`, `false` |
 | `INTEL_PACKAGE_MANAGER` | `macports`, `homebrew` |
 
@@ -154,11 +159,17 @@ The base package groups remain package-manager-specific:
 | apt-based Linux | `bat`, `eza`, `chafa`, `mediainfo`, `poppler-utils`, `tree`, `file`, `dnsutils`, `fd-find`, `wget`, `grc`, `ripgrep`, `python3-pip`, `command-not-found`, `git-delta`, `tmux`, `htop`, `unzip`, `curl`, `fontconfig`, `7zip`; bundled fonts |
 
 The selected editor is installed through MacPorts, Homebrew, or APT when it is
-not already available. Fresh uses its compatible release package on Linux.
-Fastfetch also uses the active package manager. Oh My Posh uses MacPorts or
-Homebrew on macOS and installs into `~/.local/bin` on Linux. Mise, fzf, and Lig
-use their official release installers/assets and are stored in
-`~/.local/bin`.
+not already available. On macOS, Vim and Nano use the selected package manager's
+version even when the system version is present. Existing packages are reused;
+updates remain the package manager's responsibility. Fresh uses its compatible
+release package on Linux.
+During the interactive wizard, choose a preferred installation channel for
+Oh My Posh, Fastfetch, Mise, and Lig when each tool is enabled. If the selected
+package manager does not provide a tool, the installer selects its official
+release and shows that resolved channel in the pre-installation summary. The
+same choices can be set with the four `*_INSTALL_METHOD` keys in a config file.
+fzf is no longer installed by this script; the existing Zsh fzf integration
+preference remains available for users who already have fzf.
 
 Before installing a required or selectable tool, the installer checks the
 corresponding command and `~/.local/bin` where applicable. Existing tools are
@@ -174,7 +185,7 @@ prompt behavior, agent environments, and migration from the legacy integration.
 ## Docker demo
 
 The image contains the complete selectable tool set before the wizard starts:
-all four editors, Mise, Fastfetch, Oh My Posh, Lig, fzf, and the base packages.
+all four editors, Mise, Fastfetch, Oh My Posh, Lig, and the base packages.
 The runtime menu therefore changes only the demo user's configuration.
 
 After the wizard, the container creates three SSH keys in the demo user's

@@ -69,7 +69,7 @@ ENV HOME=/home/demo \
 USER demo
 WORKDIR /home/demo
 
-# Install every tool exposed by the installer before copying the repository.
+# Install the selectable tools before copying the repository.
 # The runtime wizard only changes configuration; it never changes the image's
 # tool inventory.
 RUN mkdir -p /home/demo/.local/bin \
@@ -77,15 +77,6 @@ RUN mkdir -p /home/demo/.local/bin \
     && ln -s /usr/bin/fdfind /home/demo/.local/bin/fd \
     && curl -fsSL https://mise.run | sh \
     && curl -fsSL https://ohmyposh.dev/install.sh | bash -s -- -d /home/demo/.local/bin \
-    && architecture="$(dpkg --print-architecture)" \
-    && case "$architecture" in amd64) fzf_platform=linux_amd64 ;; arm64) fzf_platform=linux_arm64 ;; *) exit 1 ;; esac \
-    && fzf_url="$(curl -fsSL https://api.github.com/repos/junegunn/fzf/releases/latest \
-      | awk -F '"' -v suffix="-${fzf_platform}.tar.gz" '/"browser_download_url"/ && index($4, suffix) { print $4; exit }')" \
-    && test -n "$fzf_url" \
-    && curl -fsSL "$fzf_url" -o /tmp/fzf.tar.gz \
-    && tar -xzf /tmp/fzf.tar.gz -C /home/demo/.local/bin fzf \
-    && chmod 755 /home/demo/.local/bin/fzf \
-    && rm -f /tmp/fzf.tar.gz \
     && curl -fsSL https://github.com/KevenGoncalves/lig/releases/latest/download/install.sh \
       | LIG_INSTALL_DIR=/home/demo/.local/bin sh
 

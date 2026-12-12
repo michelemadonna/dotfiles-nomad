@@ -13,6 +13,10 @@ CONFIG_EDITOR=
 CONFIG_SHOW_FASTFETCH=
 CONFIG_USE_MISE=
 CONFIG_USE_FZF=
+CONFIG_OMP_INSTALL_METHOD=
+CONFIG_FASTFETCH_INSTALL_METHOD=
+CONFIG_MISE_INSTALL_METHOD=
+CONFIG_LIG_INSTALL_METHOD=
 CONFIG_LOAD_SSH_KEY=
 CONFIG_SHOW_SSH_KEY=
 CONFIG_ASKPASS_REQUIRE=
@@ -180,6 +184,10 @@ load_config_file() {
         validate_boolean USE_FZF "$config_value"
         CONFIG_USE_FZF=$config_value
         ;;
+      OMP_INSTALL_METHOD|FASTFETCH_INSTALL_METHOD|MISE_INSTALL_METHOD|LIG_INSTALL_METHOD)
+        case $config_value in package-manager|official-release) ;; *) die "$config_key must be package-manager or official-release (line $config_line_number)." ;; esac
+        eval "CONFIG_${config_key}=$config_value"
+        ;;
       LOAD_SSH_KEY)
         validate_boolean LOAD_SSH_KEY "$config_value"
         CONFIG_LOAD_SSH_KEY=$config_value
@@ -213,7 +221,10 @@ apply_config_choices() {
   [ -z "$CONFIG_EDITOR" ] || editor=$CONFIG_EDITOR
   [ -z "$CONFIG_SHOW_FASTFETCH" ] || show_fastfetch=$CONFIG_SHOW_FASTFETCH
   [ -z "$CONFIG_USE_MISE" ] || use_mise=$CONFIG_USE_MISE
-  [ -z "$CONFIG_USE_FZF" ] || use_fzf=$CONFIG_USE_FZF
+  [ -z "$CONFIG_OMP_INSTALL_METHOD" ] || omp_install_method=$CONFIG_OMP_INSTALL_METHOD
+  [ -z "$CONFIG_FASTFETCH_INSTALL_METHOD" ] || fastfetch_install_method=$CONFIG_FASTFETCH_INSTALL_METHOD
+  [ -z "$CONFIG_MISE_INSTALL_METHOD" ] || mise_install_method=$CONFIG_MISE_INSTALL_METHOD
+  [ -z "$CONFIG_LIG_INSTALL_METHOD" ] || lig_install_method=$CONFIG_LIG_INSTALL_METHOD
   [ -z "$CONFIG_LOAD_SSH_KEY" ] || load_ssh_key=$CONFIG_LOAD_SSH_KEY
   [ -z "$CONFIG_SHOW_SSH_KEY" ] || show_ssh_key=$CONFIG_SHOW_SSH_KEY
   [ -z "$CONFIG_ASKPASS_REQUIRE" ] || askpass_require=$CONFIG_ASKPASS_REQUIRE
@@ -1077,10 +1088,39 @@ set_interactive_defaults() {
   editor=micro
   show_fastfetch=never
   use_mise=true
+  omp_install_method=package-manager
+  fastfetch_install_method=package-manager
+  mise_install_method=package-manager
+  lig_install_method=package-manager
   load_ssh_key=false
   show_ssh_key=false
   askpass_require=false
   load_saved_fzf_preference
+}
+
+method_key() {
+  [ "$1" = package-manager ] && printf p || printf r
+}
+
+collect_tool_install_methods() {
+  install_method_options='p|package-manager|Package manager (fallback to official release if unavailable)
+r|official-release|Official release'
+  if [ "$prompt" = ohmyposh ]; then
+    ui_menu 'Oh My Posh installation' 'Choose the preferred installation channel.' "$(method_key "$omp_install_method")" "$install_method_options"
+    omp_install_method=$MENU_VALUE
+  fi
+  case $show_fastfetch in
+    always | first-pty)
+      ui_menu 'Fastfetch installation' 'Choose the preferred installation channel.' "$(method_key "$fastfetch_install_method")" "$install_method_options"
+      fastfetch_install_method=$MENU_VALUE
+      ;;
+  esac
+  if [ "$use_mise" = true ]; then
+    ui_menu 'Mise installation' 'Choose the preferred installation channel.' "$(method_key "$mise_install_method")" "$install_method_options"
+    mise_install_method=$MENU_VALUE
+  fi
+  ui_menu 'Lig installation' 'Choose the preferred installation channel.' "$(method_key "$lig_install_method")" "$install_method_options"
+  lig_install_method=$MENU_VALUE
 }
 
 collect_intel_package_manager_choice() {
@@ -1132,6 +1172,8 @@ f|first-pty|First PTY only'
 
   ask_boolean_menu 'Require SSH askpass' 'Require the configured askpass helper for SSH passphrase prompts in this shell? This sets SSH_ASKPASS_REQUIRE=force and also applies to SSH commands run later. An askpass helper must be available.' n
   askpass_require=$MENU_VALUE
+
+  collect_tool_install_methods
 }
 
 human_boolean() {
@@ -1140,6 +1182,54 @@ human_boolean() {
     false) printf 'No' ;;
     *) printf '%s' "$1" ;;
   esac
+}
+
+package_manager_has_tool() {
+  case $PACKAGE_MANAGER:$1 in
+    apt:oh-my-posh|apt:fastfetch|apt:mise|apt:lig)
+      have apt-cache && apt-cache show "$1" >/dev/null 2>&1
+      ;;
+    homebrew:oh-my-posh|homebrew:fastfetch|homebrew:mise|homebrew:lig)
+      if have brew; then
+        brew info "$1" >/dev/null 2>&1
+      else
+        curl -fsSL "https://formulae.brew.sh/api/formula/$1.json" -o /dev/null
+      fi
+      ;;
+    macports:oh-my-posh|macports:fastfetch|macports:mise|macports:lig)
+      if [ -x "$MACPORTS_PORT" ]; then
+        "$MACPORTS_PORT" info "$1" >/dev/null 2>&1
+      else
+        curl -fsSL "https://ports.macports.org/api/v1/ports/$1/" -o /dev/null
+      fi
+      ;;
+    *) return 1 ;;
+  esac
+}
+
+resolve_one_tool_channel() {
+  desired_method=$1
+  package_name=$2
+  if [ "$desired_method" = official-release ]; then
+    printf '%s\n' 'official release'
+  elif package_manager_has_tool "$package_name"; then
+    printf '%s\n' "$PACKAGE_MANAGER"
+  else
+    printf '%s\n' 'official release (package unavailable)'
+  fi
+}
+
+resolve_tool_install_channels() {
+  if [ "$prompt" = ohmyposh ]; then
+    omp_install_channel=$(resolve_one_tool_channel "$omp_install_method" oh-my-posh)
+  fi
+  case $show_fastfetch in
+    always | first-pty) fastfetch_install_channel=$(resolve_one_tool_channel "$fastfetch_install_method" fastfetch) ;;
+  esac
+  if [ "$use_mise" = true ]; then
+    mise_install_channel=$(resolve_one_tool_channel "$mise_install_method" mise)
+  fi
+  lig_install_channel=$(resolve_one_tool_channel "$lig_install_method" lig)
 }
 
 inspect_installation_state() {
@@ -1187,6 +1277,7 @@ inspect_installation_state() {
   else
     base_packages_action='Install required packages and fonts'
   fi
+  resolve_tool_install_channels
 }
 
 ui_summary_line() {
@@ -1362,7 +1453,7 @@ show_installed_tool_versions() {
   case $editor in
     vim)
       if [ "$PACKAGE_MANAGER" = macports ]; then
-        report_tool_version 'Vim' vim 1 --version
+        report_macports_tool_version 'Vim' vim 1 --version
       elif [ "$PACKAGE_MANAGER" = homebrew ]; then
         report_homebrew_tool_version 'Vim' vim vim 1 --version
       else
@@ -1399,34 +1490,19 @@ show_installed_tool_versions() {
   esac
 
   if [ "$use_mise" = true ]; then
-    mise_executable="$HOME/.local/bin/mise"
-    report_tool_version 'Mise' "$mise_executable" 1 --version
+    report_tool_version 'Mise' mise 1 --version
   fi
 
-  report_tool_version 'fzf' fzf 1 --version
   report_tool_version 'Lig' lig 1 --version
 
   case $show_fastfetch in
     always | first-pty)
-      if [ "$PACKAGE_MANAGER" = macports ]; then
-        report_macports_tool_version 'Fastfetch' fastfetch 1 --version
-      elif [ "$PACKAGE_MANAGER" = homebrew ]; then
-        report_homebrew_tool_version 'Fastfetch' fastfetch fastfetch 1 --version
-      else
-        report_tool_version 'Fastfetch' fastfetch 1 --version
-      fi
+      report_tool_version 'Fastfetch' fastfetch 1 --version
       ;;
   esac
 
   if [ "$prompt" = ohmyposh ]; then
-    if [ "$PACKAGE_MANAGER" = macports ]; then
-      report_macports_tool_version 'Oh My Posh' oh-my-posh 1 --version
-    elif [ "$PACKAGE_MANAGER" = homebrew ]; then
-      report_homebrew_tool_version 'Oh My Posh' oh-my-posh oh-my-posh 1 --version
-    else
-      oh_my_posh_executable="$HOME/.local/bin/oh-my-posh"
-      report_tool_version 'Oh My Posh' "$oh_my_posh_executable" 1 --version
-    fi
+    report_tool_version 'Oh My Posh' oh-my-posh 1 --version
   fi
 
   ui_end
@@ -1448,14 +1524,15 @@ ui_summary() {
       ui_text "$INTEL_HOMEBREW_NOTICE" "$COLOR_YELLOW$COLOR_BOLD"
     fi
     ui_summary_line 'Mise' "$(human_boolean "$use_mise")"
+    [ "$use_mise" != true ] || ui_summary_line 'Mise channel' "$mise_install_channel"
     ui_line '' ''
     ui_section 'Zsh preferences'
     ui_summary_line 'Prompt' "$prompt"
+    [ "$prompt" != ohmyposh ] || ui_summary_line 'Oh My Posh channel' "$omp_install_channel"
     ui_summary_line 'Editor' "$editor"
     ui_summary_line 'Fastfetch' "$show_fastfetch"
-    ui_summary_line 'fzf integrations' "$(human_boolean "$use_fzf")"
-    ui_summary_line 'fzf binary' 'Latest compatible official release (installed)'
-    ui_summary_line 'Lig' 'Latest compatible GitHub release (installed)'
+    case $show_fastfetch in always|first-pty) ui_summary_line 'Fastfetch channel' "$fastfetch_install_channel" ;; esac
+    ui_summary_line 'Lig channel' "$lig_install_channel"
     ui_summary_line 'Load SSH keys' "$(human_boolean "$load_ssh_key")"
     ui_summary_line 'Show SSH keys' "$(human_boolean "$show_ssh_key")"
     ui_summary_line 'Require SSH askpass' "$(human_boolean "$askpass_require")"
@@ -1608,7 +1685,16 @@ generate_zshenv() {
   esac
 
   GENERATED_DOTFILES_DIR=$(shell_single_quote "$DOTFILES_DIR")
-  export GENERATED_DOTFILES_DIR
+  GENERATED_EDITOR_PATH=
+  if [ "$PLATFORM" = macos ]; then
+    case $editor in
+      vim | nano)
+        generated_editor_path=$(managed_editor_path "$editor") || die 'Cannot determine the managed editor path.'
+        GENERATED_EDITOR_PATH=$(shell_single_quote "$generated_editor_path")
+        ;;
+    esac
+  fi
+  export GENERATED_DOTFILES_DIR GENERATED_EDITOR_PATH
 
   printf '%s\n' "$normalized_preferences" | awk \
     -v intel_package_manager="$generated_intel_package_manager" \
@@ -1660,7 +1746,12 @@ generate_zshenv() {
       /^  export DOTSH_SSH_LOAD_KEY=/ { $0 = "  export DOTSH_SSH_LOAD_KEY=" load_ssh_key; }
       /^  export DOTSH_SSH_SHOW_KEY=/ { $0 = "  export DOTSH_SSH_SHOW_KEY=" show_ssh_key; }
       /^  export DOTSH_SSH_ASKPASS_REQUIRE=/ { $0 = "  export DOTSH_SSH_ASKPASS_REQUIRE=" askpass_require; }
-      /^  export EDITOR=/ { $0 = "  export EDITOR=\"" editor "\""; }
+      /^  export EDITOR=/ {
+        print "  export EDITOR=\"" editor "\""
+        if (ENVIRON["GENERATED_EDITOR_PATH"] != "")
+          print "  EDITOR=" ENVIRON["GENERATED_EDITOR_PATH"]
+        next
+      }
       { print }
     ' >| "$temporary_file" || {
     rm -f "$temporary_file"
@@ -1670,7 +1761,7 @@ generate_zshenv() {
     rm -f "$temporary_file"
     die "Cannot install generated Zsh environment file: $generated_file"
   }
-  unset GENERATED_DOTFILES_DIR
+  unset GENERATED_DOTFILES_DIR GENERATED_EDITOR_PATH
   # A previous wordcode file must not restore the removed legacy bootstrap.
   rm -f "$generated_file.zwc"
 }
@@ -1681,6 +1772,10 @@ configure_non_interactive() {
   editor=micro
   show_fastfetch=first-pty
   use_mise=true
+  omp_install_method=${omp_install_method:-package-manager}
+  fastfetch_install_method=${fastfetch_install_method:-package-manager}
+  mise_install_method=${mise_install_method:-package-manager}
+  lig_install_method=${lig_install_method:-package-manager}
   use_fzf=true
   load_ssh_key=false
   show_ssh_key=false
@@ -1773,7 +1868,7 @@ load_non_interactive_choices() {
 }
 
 install_editor() {
-  if selected_tool_available "$editor"; then
+  if editor_available; then
     info "$editor already installed; skipping installation"
     link_editor_config
     return 0
@@ -1800,8 +1895,33 @@ install_editor() {
     fresh) install_fresh ;;
     micro) install_micro ;;
   esac
-  selected_tool_available "$editor" || die "Editor installation failed: $editor"
+  editor_available || die "Editor installation failed: $editor"
   link_editor_config
+}
+
+managed_editor_path() {
+  case $PACKAGE_MANAGER in
+    macports) printf '%s/bin/%s\n' "$MACPORTS_PREFIX" "$1" ;;
+    homebrew)
+      managed_brew_prefix=$(brew --prefix) || die 'Cannot determine the Homebrew prefix.'
+      [ -n "$managed_brew_prefix" ] || die 'Cannot determine the Homebrew prefix.'
+      printf '%s/opt/%s/bin/%s\n' "$managed_brew_prefix" "$1" "$1"
+      ;;
+    *) return 1 ;;
+  esac
+}
+
+editor_available() {
+  if [ "$PLATFORM" = macos ]; then
+    case $editor in
+      vim | nano)
+        editor_path=$(managed_editor_path "$editor") || return 1
+        [ -x "$editor_path" ]
+        return
+        ;;
+    esac
+  fi
+  selected_tool_available "$editor"
 }
 
 selected_tool_available() {
@@ -1957,6 +2077,12 @@ install_mise() {
   mkdir -p "$HOME/.local/bin"
   if command -v mise >/dev/null 2>&1 || [ -x "$HOME/.local/bin/mise" ]; then
     info 'Mise already installed; skipping installation'
+  elif [ "$mise_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool mise; then
+    case $PACKAGE_MANAGER in
+      macports) install_macports_ports mise ;;
+      homebrew) brew install -y mise ;;
+      apt) run_apt_get install -y mise ;;
+    esac
   else
     info 'Installing Mise with the official installer'
     MISE_INSTALL_PATH="$HOME/.local/bin/mise"
@@ -1977,15 +2103,48 @@ install_fastfetch() {
     link_path "$DOTFILES_DIR/fastfetch" "$HOME/.config/fastfetch"
     return 0
   fi
-  if [ "$PACKAGE_MANAGER" = macports ]; then
+  if [ "$fastfetch_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool fastfetch && [ "$PACKAGE_MANAGER" = macports ]; then
     install_macports_ports fastfetch
-  elif [ "$PACKAGE_MANAGER" = homebrew ]; then
+  elif [ "$fastfetch_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool fastfetch && [ "$PACKAGE_MANAGER" = homebrew ]; then
     brew install -y fastfetch
-  else
+  elif [ "$fastfetch_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool fastfetch && [ "$PACKAGE_MANAGER" = apt ]; then
     run_apt_get install -y fastfetch
+  else
+    install_fastfetch_release
   fi
   selected_tool_available fastfetch || die 'Fastfetch installation failed.'
   link_path "$DOTFILES_DIR/fastfetch" "$HOME/.config/fastfetch"
+}
+
+install_fastfetch_release() {
+  case $(uname -s):$(uname -m) in
+    Darwin:*)
+      fastfetch_asset=fastfetch-macos-universal.zip
+      ;;
+    Linux:x86_64|Linux:amd64)
+      fastfetch_asset=fastfetch-linux-amd64.deb
+      ;;
+    Linux:aarch64|Linux:arm64)
+      fastfetch_asset=fastfetch-linux-aarch64.deb
+      ;;
+    *) die "No official Fastfetch release asset for $(uname -s)/$(uname -m)." ;;
+  esac
+  TEMP_DOWNLOAD_DIR=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-fastfetch.XXXXXX") ||
+    die 'Cannot create a temporary directory for Fastfetch.'
+  fastfetch_archive="$TEMP_DOWNLOAD_DIR/$fastfetch_asset"
+  curl -fsSL "https://github.com/fastfetch-cli/fastfetch/releases/latest/download/$fastfetch_asset" -o "$fastfetch_archive"
+  if [ "$PLATFORM" = macos ]; then
+    have unzip || die 'unzip is required to install Fastfetch from its official release.'
+    unzip -q "$fastfetch_archive" -d "$TEMP_DOWNLOAD_DIR"
+    fastfetch_binary="$TEMP_DOWNLOAD_DIR/fastfetch-macos-universal/usr/bin/fastfetch"
+    [ -x "$fastfetch_binary" ] || die 'The official Fastfetch archive did not contain its binary.'
+    mkdir -p "$HOME/.local/bin"
+    install -m 755 "$fastfetch_binary" "$HOME/.local/bin/fastfetch"
+  else
+    run_apt_get install -y "$fastfetch_archive"
+  fi
+  rm -rf -- "$TEMP_DOWNLOAD_DIR"
+  TEMP_DOWNLOAD_DIR=
 }
 
 install_oh_my_posh() {
@@ -1994,10 +2153,12 @@ install_oh_my_posh() {
     link_path "$DOTFILES_DIR/oh-my-posh" "$HOME/.config/oh-my-posh"
     return 0
   fi
-  if [ "$PACKAGE_MANAGER" = macports ]; then
+  if [ "$omp_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool oh-my-posh && [ "$PACKAGE_MANAGER" = macports ]; then
     install_macports_ports oh-my-posh
-  elif [ "$PACKAGE_MANAGER" = homebrew ]; then
+  elif [ "$omp_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool oh-my-posh && [ "$PACKAGE_MANAGER" = homebrew ]; then
     brew install -y oh-my-posh
+  elif [ "$omp_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool oh-my-posh && [ "$PACKAGE_MANAGER" = apt ]; then
+    run_apt_get install -y oh-my-posh
   else
     mkdir -p "$HOME/.local/bin"
     have bash || die 'bash is required to install Oh My Posh.'
@@ -2012,50 +2173,26 @@ install_oh_my_posh() {
   link_path "$DOTFILES_DIR/oh-my-posh" "$HOME/.config/oh-my-posh"
 }
 
-install_fzf_local() {
-  if selected_tool_available fzf; then
-    info 'fzf already installed; skipping installation'
-    return 0
-  fi
-
-  case "$(uname -s):$(uname -m)" in
-    Linux:x86_64 | Linux:amd64) fzf_platform=linux_amd64 ;;
-    Linux:aarch64 | Linux:arm64) fzf_platform=linux_arm64 ;;
-    Darwin:x86_64) fzf_platform=darwin_amd64 ;;
-    Darwin:arm64 | Darwin:aarch64) fzf_platform=darwin_arm64 ;;
-    *) die "No supported fzf release asset for $(uname -s)/$(uname -m)." ;;
-  esac
-
-  fzf_download_url=$(
-    curl -fsSL https://api.github.com/repos/junegunn/fzf/releases/latest |
-      awk -F '"' -v suffix="-${fzf_platform}.tar.gz" \
-        '/"browser_download_url"/ && index($4, suffix) { print $4; exit }'
-  ) || fzf_download_url=
-  [ -n "$fzf_download_url" ] || die "No compatible fzf release asset found for $fzf_platform."
-
-  mkdir -p "$HOME/.local/bin"
-  TEMP_DOWNLOAD_DIR=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-fzf.XXXXXX") ||
-    die 'Cannot create a temporary directory for fzf.'
-  curl -fsSL "$fzf_download_url" -o "$TEMP_DOWNLOAD_DIR/fzf.tar.gz"
-  tar -xzf "$TEMP_DOWNLOAD_DIR/fzf.tar.gz" -C "$TEMP_DOWNLOAD_DIR" fzf
-  install -m 755 "$TEMP_DOWNLOAD_DIR/fzf" "$HOME/.local/bin/fzf"
-  rm -rf -- "$TEMP_DOWNLOAD_DIR"
-  TEMP_DOWNLOAD_DIR=
-  selected_tool_available fzf || die 'fzf installation failed.'
-}
-
 install_lig_local() {
   if selected_tool_available lig; then
     info 'Lig already installed; skipping installation'
     return 0
   fi
 
-  mkdir -p "$HOME/.local/bin"
-  info 'Installing the latest compatible Lig release'
-  curl -fsSL \
-    https://github.com/KevenGoncalves/lig/releases/latest/download/install.sh |
-    LIG_INSTALL_DIR="$HOME/.local/bin" sh
-  [ -x "$HOME/.local/bin/lig" ] || die 'Lig installation failed.'
+  if [ "$lig_install_channel" = "$PACKAGE_MANAGER" ] && package_manager_has_tool lig; then
+    case $PACKAGE_MANAGER in
+      macports) install_macports_ports lig ;;
+      homebrew) brew install -y lig ;;
+      apt) run_apt_get install -y lig ;;
+    esac
+  else
+    mkdir -p "$HOME/.local/bin"
+    info 'Installing the latest compatible Lig release'
+    curl -fsSL \
+      https://github.com/KevenGoncalves/lig/releases/latest/download/install.sh |
+      LIG_INSTALL_DIR="$HOME/.local/bin" sh
+  fi
+  selected_tool_available lig || die 'Lig installation failed.'
 }
 
 apply_installation() {
@@ -2074,6 +2211,9 @@ apply_installation() {
     load_non_interactive_choices
   fi
   apply_config_choices
+  if is_non_interactive; then
+    resolve_tool_install_channels
+  fi
 
   generate_zshenv
   zshenv_source="$DOTFILES_DIR/zsh/home/.zshenv"
@@ -2085,10 +2225,6 @@ apply_installation() {
   info "Installing selected editor: $editor"
   install_editor
   success "Editor ready: $editor"
-
-  info 'Installing the latest compatible fzf release'
-  install_fzf_local
-  success 'Local fzf ready'
 
   info 'Installing Lig'
   install_lig_local
