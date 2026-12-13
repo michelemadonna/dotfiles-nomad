@@ -11,7 +11,6 @@ builtin source "$DOTFILES_DIR/zsh/helpers/utils.zsh" || return
 if [[ ${DOTSH_USE_MISE:-true} == true ]] && (( $+commands[mise] )); then
 	export MISE_ACTIVATE_SHIMS=false
 	_zsh_cached_eval mise "mise activate zsh"
-	_zsh_gen_comp mise "mise completion zsh"
 fi
 
 if [[ ${DOTSH_AGENT:-0} == 1 ]]; then
@@ -56,9 +55,13 @@ ZSH_CUSTOM_COMP_DIR="$ZSH_CACHE_DIR/completions"
 
 
 
+
 (( $+commands[docker-machine] )) && _zsh_cached_eval docker-machine "docker-machine env"
 _zsh_gen_comp docker  "docker completion zsh"
 _zsh_gen_comp kubectl "kubectl completion zsh"
+if [[ ${DOTSH_USE_MISE:-true} == true ]]; then
+	_zsh_gen_comp mise "mise completion zsh"
+fi
 
 #_zsh_gen_comp helm    "helm completion zsh"
 #_zsh_gen_comp gh      "gh completion -s zsh"
