@@ -112,6 +112,7 @@ if [ -n "${ZSH_VERSION-}" ]; then
     "$HOME/.local/bin"
     "${_dotsh_runtime_paths[@]}"
     $path
+    "$XDG_CACHE_HOME/.bun/bin"
     "/usr/local/bin"
     "/usr/bin"
     "/bin"
