@@ -11,6 +11,7 @@ builtin source "$DOTFILES_DIR/zsh/helpers/utils.zsh" || return
 if [[ ${DOTSH_USE_MISE:-true} == true ]] && (( $+commands[mise] )); then
 	export MISE_ACTIVATE_SHIMS=false
 	_zsh_cached_eval mise "mise activate zsh"
+	_zsh_gen_comp mise "mise completion zsh"
 fi
 
 if [[ ${DOTSH_AGENT:-0} == 1 ]]; then
