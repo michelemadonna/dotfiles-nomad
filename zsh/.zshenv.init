@@ -162,12 +162,26 @@ if [ -n "${ZSH_VERSION-}" ]; then
   export HOMEBREW_CACHE="${HOMEBREW_CACHE:-$XDG_CACHE_HOME/homebrew}"
   export HOMEBREW_USER_CONFIG_HOME="${HOMEBREW_USER_CONFIG_HOME:-$XDG_CONFIG_HOME/homebrew}"
 
-  # ==================================================================
-  # AI TOOLS
-  # ==================================================================
 
-  # Codex remains in its default location.
-  # Do not override CODEX_HOME.
+
+  # ============================================================
+  # AI tools
+  # ============================================================
+  
+  # Basic Memory
+  export BASIC_MEMORY_CONFIG_DIR="${BASIC_MEMORY_CONFIG_DIR:-$XDG_DATA_HOME/ai-memory/.state}"
+  
+  # CodeGraph
+  export CODEGRAPH_INSTALL_DIR="${CODEGRAPH_INSTALL_DIR:-$XDG_DATA_HOME/codegraph}"
+  
+  # Context Mode
+  export CONTEXT_MODE_DATA_DIR="${CONTEXT_MODE_DATA_DIR:-$XDG_DATA_HOME/context-mode}"
+
+  # Serena
+  export SERENA_HOME="${SERENA_HOME:-$XDG_DATA_HOME/serena}"
+
+  # Semble
+  export SEMBLE_CACHE_LOCATION="${SEMBLE_CACHE_LOCATION:-$XDG_CACHE_HOME/semble}"
 
   # ==================================================================
   # CROSS-PLATFORM PATH
@@ -336,6 +350,21 @@ if [ -n "${ZSH_VERSION-}" ]; then
   fi
 
   unset _dotsh_mise_shims_dir
+
+  # Expose mise-managed Python runtimes to uv without modifying PATH.
+  if [[ "${DOTSH_USE_MISE:-true}" == true ]]; then
+    typeset -aU _dotsh_uv_python_paths
+
+    _dotsh_uv_python_paths=(
+        "${MISE_DATA_DIR:-$XDG_DATA_HOME/mise}"/installs/python/*/bin(N/)
+    )
+
+    _dotsh_uv_python_paths=("${(@)_dotsh_uv_python_paths:A}")
+
+    export UV_PYTHON_SEARCH_PATH="${(j.:.)_dotsh_uv_python_paths}"
+
+    unset _dotsh_uv_python_paths
+  fi
 
   export PATH
 
