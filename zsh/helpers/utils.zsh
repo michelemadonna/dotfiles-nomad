@@ -21,21 +21,76 @@ _zsh_gen_comp() {
 # 4. GENERATED SHELL HOOK CACHE (REFRESH WHEN THE EXECUTABLE IS NEWER)
 # ==============================================================================
 _zsh_cached_eval() {
-	local name="$1"
-	local bin_path="${commands[$name]}"
-	local cmd="$2"
-	local cache_key="${3:-$name}"
-	local cache_file="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/cached-eval/${cache_key}.zsh"
+    emulate -L zsh
 
-	[[ -z "$bin_path" ]] && return
+    local name="$1"
+    local cmd="$2"
+    local cache_key="${3:-$name}"
+    local cache_mode="${4:-static}"
 
-	if [[ ! -s "$cache_file" || "$bin_path" -nt "$cache_file" ]]; then
-		mkdir -p "${cache_file:h}"
-		eval "$cmd" >| "$cache_file" 2>/dev/null
-		[[ -s "$cache_file" ]] && zcompile -U "$cache_file" 2>/dev/null
-	fi
+    local bin_path="${commands[$name]}"
+    [[ -n "$bin_path" ]] || return 1
 
-	[[ -s "$cache_file" ]] && source "$cache_file"
+    local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/cached-eval"
+    local cache_file="$cache_dir/${cache_key}.zsh"
+    local state_file="${cache_file}.state"
+    local cache_state=""
+    local tmp_file
+    local refresh=0
+
+    # Environment-dependent initialization.
+    if [[ "$cache_mode" == environment ]]; then
+        cache_state="${(F)@:-}"
+        cache_state="$bin_path
+		$cmd
+		$ZSH_VERSION
+		$OSTYPE
+		$CPUTYPE
+		$PATH
+		${XDG_CONFIG_HOME:-}
+		${XDG_DATA_HOME:-}
+		${XDG_CACHE_HOME:-}
+		${XDG_STATE_HOME:-}
+		${XDG_BIN_HOME:-}
+		${DOTSH_INTEL_PACKAGE_MANAGER:-}
+		${MISE_DATA_DIR:-}
+		${MISE_CONFIG_DIR:-}
+		${MISE_CACHE_DIR:-}
+		${MISE_ACTIVATE_SHIMS:-}
+		${HOMEBREW_PREFIX:-}"
+
+        if [[ ! -f "$state_file" ||
+              "$(<"$state_file")" != "$cache_state" ]]; then
+            refresh=1
+        fi
+    fi
+
+    if [[ ! -s "$cache_file" ||
+          "$bin_path" -nt "$cache_file" ]]; then
+        refresh=1
+    fi
+
+    if (( refresh )); then
+        mkdir -p "$cache_dir" || return 1
+
+        tmp_file="${cache_file}.$$.tmp"
+
+        if eval "$cmd" >| "$tmp_file" && [[ -s "$tmp_file" ]]; then
+            command rm -f "${cache_file}.zwc"
+            command mv -f "$tmp_file" "$cache_file" || return 1
+
+            if [[ "$cache_mode" == environment ]]; then
+                print -r -- "$cache_state" >| "$state_file"
+            fi
+
+            zcompile -U "$cache_file" 2>/dev/null
+        else
+            command rm -f "$tmp_file"
+            return 1
+        fi
+    fi
+
+    builtin source "$cache_file"
 }
 
 
