@@ -48,7 +48,7 @@ _zsh_auto_compile() {
 	local zdot="${ZDOTDIR:-$HOME}"
 	local f
 
-	for f in     "$HOME/.zshenv"(.N)     "$zdot"/.{zshrc,zprofile,zlogin,agents_profile}(.N)     "$zdot/.zsh_plugins.zsh"(.N)     "$zdot"/.zcompdump*(^*.zwc)(.N)    "$zdot/../helpers"/*.zsh(.N)  "$zdot/../dotsh.custom.plugins"/*.zsh(.N)  "$cache_dir"/zsh/*(^*.zwc)(.N)     "$cache_dir"/zephyr/*(^*.zwc)(.N); do
+	for f in "$HOME/.zshenv"(.N) "$zdot"/.{zshrc,zprofile,zlogin,agents_profile}(.N) "$zdot/.zsh_plugins.zsh"(.N)  "$zdot/../helpers"/*.zsh(.N)  "$zdot/../dotsh.custom.plugins"/*.zsh(.N)  "$cache_dir"/zsh/*(^*.zwc)(.N)  "$cache_dir"/zephyr/*(^*.zwc)(.N); do
 		if [[ ! -f "${f}.zwc" || "$f" -nt "${f}.zwc" ]]; then
 			zcompile -U "$f" 2>/dev/null
 		fi
@@ -126,13 +126,13 @@ _dotsh_show_fastfetch() {
 # 3. ANTIDOTE (Static Bundle Loading and Automatic Bootstrap)
 # ==============================================================================
 _antidote_load() {
-
+	export ANTIDOTE_HOME=${ANTIDOTE_HOME:-$HOME/.cache}/antidote
 	zsh_plugins="${ZDOTDIR:-$HOME}/.zsh_plugins"
 	if [[ ! -f "${zsh_plugins}.zsh" || "${zsh_plugins}.txt" -nt "${zsh_plugins}.zsh" ]]; then
 		if [[ -n "$HOMEBREW_PREFIX" && -f "$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh" ]]; then
 			ANTIDOTE_BIN="$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh"
 		else
-			ANTIDOTE_BIN="${ADOTDIR:-$HOME/.antidote}/antidote.zsh"
+			ANTIDOTE_BIN="${ANTIDOTE_HOME}/antidote.zsh"
 			if [[ ! -f "$ANTIDOTE_BIN" ]]; then
 				mkdir -p "${ANTIDOTE_BIN:h}"
 				git clone --depth=1 https://github.com/mattmc3/antidote.git "${ANTIDOTE_BIN:h}" 2>/dev/null

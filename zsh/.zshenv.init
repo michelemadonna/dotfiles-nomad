@@ -24,6 +24,7 @@ if [ -n "${ZSH_VERSION-}" ]; then
   export DOTSH_SSH_LOAD_KEY=${DOTSH_SSH_LOAD_KEY:=false} #true/false
   export DOTSH_SSH_SHOW_KEY=${DOTSH_SSH_SHOW_KEY:=true} #true/false
   export DOTSH_SSH_ASKPASS_REQUIRE=${DOTSH_SSH_ASKPASS_REQUIRE:=false} #true/false
+  export ANTIDOTE_HOME=${XDG_CACHE_HOME:-$HOME/.cache}/antidote
   #export LIG_DISABLE=1
 
   # macOS may start Zsh without loading the user's login profile.
