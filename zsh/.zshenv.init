@@ -116,18 +116,51 @@ if [ -n "${ZSH_VERSION-}" ]; then
   # RUBY / BUNDLER
   # ==================================================================
 
-  export BUNDLE_USER_HOME="${BUNDLE_USER_HOME:-$XDG_CONFIG_HOME/bundle}"
-  export BUNDLE_USER_CACHE="${BUNDLE_USER_CACHE:-$XDG_CACHE_HOME/bundle}"
+  # RubyGems
+  export GEMRC="${GEMRC:-$XDG_CONFIG_HOME/gem/gemrc}"
   export GEM_SPEC_CACHE="${GEM_SPEC_CACHE:-$XDG_CACHE_HOME/gem}"
+
+  # Bundler
+  export BUNDLE_USER_HOME="${BUNDLE_USER_HOME:-$XDG_CONFIG_HOME/bundle}"
+  export BUNDLE_USER_CONFIG="${BUNDLE_USER_CONFIG:-$XDG_CONFIG_HOME/bundle/config}"
+  export BUNDLE_USER_CACHE="${BUNDLE_USER_CACHE:-$XDG_CACHE_HOME/bundle}"
+  export BUNDLE_USER_PLUGIN="${BUNDLE_USER_PLUGIN:-$XDG_DATA_HOME/bundle/plugin}"
 
   # Do not override GEM_HOME globally.
   # Ruby installations may use different gem directories.
+
+  #
+  # Maven / Gradle / Java
+  #
+
+  # Maven
+  export MAVEN_ARGS="${MAVEN_ARGS:--s $XDG_CONFIG_HOME/maven/settings.xml}"
+  export MAVEN_USER_HOME="${MAVEN_USER_HOME:-$XDG_CACHE_HOME/maven}"
+
+  # JAVA
+  if [[ -z ${JAVA_HOME:-} && -d /Library/Java/Home ]]; then
+    export JAVA_HOME=/Library/Java/Home
+  fi
 
   # ==================================================================
   # GNUPG
   # ==================================================================
 
   export GNUPGHOME="${GNUPGHOME:-$XDG_DATA_HOME/gnupg}"
+
+  # ==================================================================
+  # DOCKER/KUBERNATES
+  # ==================================================================
+  # Docker
+  export DOCKER_CONFIG="${DOCKER_CONFIG:-$XDG_CONFIG_HOME/docker}"
+  # Kubernetes
+  export KUBECONFIG="${KUBECONFIG:-$XDG_CONFIG_HOME/kube/config}"
+
+  # ==================================================================
+  # HOMEBREW
+  # ==================================================================
+  export HOMEBREW_CACHE="${HOMEBREW_CACHE:-$XDG_CACHE_HOME/homebrew}"
+  export HOMEBREW_USER_CONFIG_HOME="${HOMEBREW_USER_CONFIG_HOME:-$XDG_CONFIG_HOME/homebrew}"
 
   # ==================================================================
   # AI TOOLS
@@ -320,13 +353,7 @@ if [ -n "${ZSH_VERSION-}" ]; then
 
   export VIMINIT='source $XDG_CONFIG_HOME/vim/vimrc'
 
-  # ==================================================================
-  # JAVA
-  # ==================================================================
-
-  if [[ -z ${JAVA_HOME:-} && -d /Library/Java/Home ]]; then
-    export JAVA_HOME=/Library/Java/Home
-  fi
+  
 
   # ==================================================================
   # PYTHON ALIAS

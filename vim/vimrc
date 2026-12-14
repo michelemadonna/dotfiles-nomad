@@ -10,27 +10,47 @@
 
 set nocompatible
 
-
 " ============================================================================
 " XDG PATHS
 " ============================================================================
 
-let s:config    = expand('~/.config/vim')
-let s:data      = expand('~/.local/share/vim')
-let s:cache     = expand('~/.cache/vim')
+let s:config = (empty($XDG_CONFIG_HOME)
+      \ ? expand('~/.config')
+      \ : $XDG_CONFIG_HOME) . '/vim'
+
+let s:data = (empty($XDG_DATA_HOME)
+      \ ? expand('~/.local/share')
+      \ : $XDG_DATA_HOME) . '/vim'
+
+let s:cache = (empty($XDG_CACHE_HOME)
+      \ ? expand('~/.cache')
+      \ : $XDG_CACHE_HOME) . '/vim'
+
+let s:state = (empty($XDG_STATE_HOME)
+      \ ? expand('~/.local/state')
+      \ : $XDG_STATE_HOME) . '/vim'
+
 let s:plug_file = s:config . '/autoload/plug.vim'
 let s:plug_dir  = s:data . '/plugged'
 
 execute 'set runtimepath^=' . fnameescape(s:config)
+execute 'set runtimepath+=' . fnameescape(s:config . '/after')
+execute 'set packpath^=' . fnameescape(s:data)
 
 call mkdir(s:config . '/autoload', 'p')
 call mkdir(s:data, 'p')
 call mkdir(s:plug_dir, 'p')
 call mkdir(s:cache, 'p')
-call mkdir(s:cache . '/backup', 'p')
-call mkdir(s:cache . '/swap', 'p')
-call mkdir(s:cache . '/undo', 'p')
+call mkdir(s:state, 'p', 0700)
+call mkdir(s:state . '/backup', 'p', 0700)
+call mkdir(s:state . '/swap', 'p', 0700)
+call mkdir(s:state . '/undo', 'p', 0700)
 
+if has('viminfo')
+    let &viminfofile = s:state . '/viminfo'
+endif
+
+let $MYVIMRC = s:config . '/vimrc'
 
 " ============================================================================
 " VIM-PLUG BOOTSTRAP
@@ -302,12 +322,12 @@ set listchars=tab:→\ ,trail:·,extends:»,precedes:«,nbsp:␣
 set backup
 set writebackup
 
-execute 'set backupdir=' . fnameescape(s:cache . '/backup//')
-execute 'set directory=' . fnameescape(s:cache . '/swap//')
+let &backupdir = s:state . '/backup//'
+let &directory = s:state . '/swap//'
 
 if has('persistent_undo')
     set undofile
-    execute 'set undodir=' . fnameescape(s:cache . '/undo//')
+    let &undodir = s:state . '/undo//'
 endif
 
 
@@ -683,7 +703,7 @@ command! TrimWhitespace call TrimWhitespace()
 nnoremap <leader>sv :source $MYVIMRC<CR>
 
 " Edit config
-nnoremap <leader>ev :edit ~/.config/vim/vimrc<CR>
+nnoremap <leader>ev :execute 'edit ' . fnameescape($MYVIMRC)<CR>
 
 
 " ============================================================================
