@@ -79,7 +79,7 @@ zstyle ':completion:*' cache-path "$ZSH_CACHE_DIR/zcompcache"
 zstyle ':zephyr:plugin:completion' use-cache yes
 zstyle ':zephyr:plugin:color' use-cache yes
 zstyle ':zephyr:plugin:homebrew' use-cache yes
-
+zstyle ':zephyr:plugin:history' histfile $HISTFILE
 # Oh My Zsh ssh-agent plugin configuration
 if [[ $DOTSH_SSH_ASKPASS_REQUIRE == true ]]; then
 	export SSH_ASKPASS_REQUIRE=force
