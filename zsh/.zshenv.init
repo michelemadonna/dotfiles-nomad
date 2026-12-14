@@ -1,182 +1,386 @@
-
 if [ -n "${ZSH_VERSION-}" ]; then
-  # Must run before /etc/zprofile, before .zshrc can be loaded.
+
+  # ==================================================================
+  # ZSH BOOTSTRAP
+  # ==================================================================
+
+  # Must run before /etc/zprofile.
   setopt no_global_rcs
+
   export KEYTIMEOUT=1
 
-  export DOTFILES_DIR=${DOTFILES_DIR:-$HOME/.dotfiles}                                            
+  export DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.dotfiles}"
   export ZDOTDIR="$DOTFILES_DIR/zsh/home"
-  export HISTFILE="$HOME/.local/state/zsh/history"
-  export HISTORY_IGNORE="(cd ..|l[s]#( *)#|pwd *|exit *|date *|* --help)"
-  export XDG_CACHE_HOME=${XDG_CACHE_HOME:-$HOME/.cache}
-  export XDG_CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
-  export XDG_DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
-  export XDG_BIN_HOME=${XDG_BIN_HOME:-$HOME/.local/bin}
-  export XDG_STATE_HOME=${XDG_STATE_HOME:-$HOME/.local/state}
-  export ZSH_COMPDUMP=${ZSH_COMPDUMP:="$XDG_CACHE_HOME/zsh/.zcompdump-${HOST}-${ZSH_VERSION}"}
-  export DOTSH_INTEL_PACKAGE_MANAGER=${DOTSH_INTEL_PACKAGE_MANAGER:-homebrew} #macports/homebrew
-  export DOTSH_USE_MISE=${DOTSH_USE_MISE:=true} #true/false
-  export DOTSH_MISE_SHIMS=${DOTSH_MISE_SHIMS:=0} #0/1: opt non-interactive shells into Mise shims
-  export DOTSH_OH_MY_POSH_CONFIG="$DOTFILES_DIR/oh-my-posh/custom.omp.json"
-  export DOTSH_SHOW_FASTFETCH=${DOTSH_SHOW_FASTFETCH:=always} #always/first-pty/never
-  export DOTSH_PROMPT=${DOTSH_PROMPT:=ohmyposh} #ohmyposh/minimal
-  export DOTSH_SSH_DISABLE=${DOTSH_SSH_DISABLE:=0} #0/1
-  export DOTSH_SSH_LOAD_KEY=${DOTSH_SSH_LOAD_KEY:=false} #true/false
-  export DOTSH_SSH_SHOW_KEY=${DOTSH_SSH_SHOW_KEY:=true} #true/false
-  export DOTSH_SSH_ASKPASS_REQUIRE=${DOTSH_SSH_ASKPASS_REQUIRE:=false} #true/false
-  export ANTIDOTE_HOME=${XDG_CACHE_HOME}/antidote
-  #export LIG_DISABLE=1
 
-  # macOS may start Zsh without loading the user's login profile.
-  # On Intel Macs, use the package manager selected by the installer. When
-  # MacPorts is primary, keep Homebrew isolated for the pkgmng coexistence
-  # layer.
-  # --- CROSS-PLATFORM PATH (macOS Intel/Apple Silicon, MacPorts/Homebrew, Linux) ---
+  # ==================================================================
+  # XDG BASE DIRECTORIES
+  # ==================================================================
+
+  export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+  export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+  export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+  export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+  export XDG_BIN_HOME="${XDG_BIN_HOME:-$HOME/.local/bin}"
+
+  # ==================================================================
+  # ZSH HISTORY AND COMPLETIONS
+  # ==================================================================
+
+  export HISTFILE="$XDG_STATE_HOME/zsh/history"
+
+  export HISTORY_IGNORE="(cd ..|l[s]#( *)#|pwd *|exit *|date *|* --help)"
+
+  export ZSH_COMPDUMP="${ZSH_COMPDUMP:-$XDG_CACHE_HOME/zsh/.zcompdump-${HOST}-${ZSH_VERSION}}"
+
+  export ANTIDOTE_HOME="$XDG_CACHE_HOME/antidote"
+
+  # ==================================================================
+  # DOTFILES CONFIGURATION
+  # ==================================================================
+
+  export DOTSH_INTEL_PACKAGE_MANAGER="${DOTSH_INTEL_PACKAGE_MANAGER:-homebrew}"
+
+  export DOTSH_USE_MISE="${DOTSH_USE_MISE:-true}"
+  export DOTSH_MISE_SHIMS="${DOTSH_MISE_SHIMS:-0}"
+
+  export DOTSH_OH_MY_POSH_CONFIG="$DOTFILES_DIR/oh-my-posh/custom.omp.json"
+
+  export DOTSH_SHOW_FASTFETCH="${DOTSH_SHOW_FASTFETCH:-always}"
+  export DOTSH_PROMPT="${DOTSH_PROMPT:-ohmyposh}"
+
+  export DOTSH_SSH_DISABLE="${DOTSH_SSH_DISABLE:-0}"
+  export DOTSH_SSH_LOAD_KEY="${DOTSH_SSH_LOAD_KEY:-false}"
+  export DOTSH_SSH_SHOW_KEY="${DOTSH_SSH_SHOW_KEY:-true}"
+  export DOTSH_SSH_ASKPASS_REQUIRE="${DOTSH_SSH_ASKPASS_REQUIRE:-false}"
+
+  # export LIG_DISABLE=1
+
+  # ==================================================================
+  # NODE.JS / NPM / NPX
+  # ==================================================================
+
+  export NPM_CONFIG_PREFIX="${NPM_CONFIG_PREFIX:-$HOME/.local}"
+  export NPM_CONFIG_CACHE="${NPM_CONFIG_CACHE:-$XDG_CACHE_HOME/npm}"
+  export NPM_CONFIG_USERCONFIG="${NPM_CONFIG_USERCONFIG:-$XDG_CONFIG_HOME/npm/npmrc}"
+
+  # ==================================================================
+  # BUN
+  # ==================================================================
+
+  export BUN_INSTALL="${BUN_INSTALL:-$XDG_DATA_HOME/bun}"
+  export BUN_INSTALL_BIN="${BUN_INSTALL_BIN:-$XDG_BIN_HOME}"
+  export BUN_INSTALL_CACHE_DIR="${BUN_INSTALL_CACHE_DIR:-$XDG_CACHE_HOME/bun}"
+
+  # ==================================================================
+  # PYTHON / PIP
+  # ==================================================================
+
+  export PYTHONUSERBASE="${PYTHONUSERBASE:-$HOME/.local}"
+  export PIP_CACHE_DIR="${PIP_CACHE_DIR:-$XDG_CACHE_HOME/pip}"
+  export PIP_CONFIG_FILE="${PIP_CONFIG_FILE:-$XDG_CONFIG_HOME/pip/pip.conf}"
+
+  # ==================================================================
+  # PIPX
+  # ==================================================================
+
+  export PIPX_HOME="${PIPX_HOME:-$XDG_DATA_HOME/pipx}"
+  export PIPX_BIN_DIR="${PIPX_BIN_DIR:-$XDG_BIN_HOME}"
+
+  # ==================================================================
+  # UV
+  # ==================================================================
+
+  export UV_TOOL_DIR="${UV_TOOL_DIR:-$XDG_DATA_HOME/uv/tools}"
+  export UV_TOOL_BIN_DIR="${UV_TOOL_BIN_DIR:-$XDG_BIN_HOME}"
+  export UV_CACHE_DIR="${UV_CACHE_DIR:-$XDG_CACHE_HOME/uv}"
+  export UV_PYTHON_INSTALL_DIR="${UV_PYTHON_INSTALL_DIR:-$XDG_DATA_HOME/uv/python}"
+
+  # ==================================================================
+  # GO
+  # ==================================================================
+
+  export GOPATH="${GOPATH:-$XDG_DATA_HOME/go}"
+  export GOBIN="${GOBIN:-$XDG_BIN_HOME}"
+  export GOCACHE="${GOCACHE:-$XDG_CACHE_HOME/go/build}"
+  export GOMODCACHE="${GOMODCACHE:-$XDG_CACHE_HOME/go/mod}"
+
+  # ==================================================================
+  # RUST / CARGO / RUSTUP
+  # ==================================================================
+
+  export CARGO_HOME="${CARGO_HOME:-$XDG_DATA_HOME/cargo}"
+  export CARGO_INSTALL_ROOT="${CARGO_INSTALL_ROOT:-$HOME/.local}"
+  export RUSTUP_HOME="${RUSTUP_HOME:-$XDG_DATA_HOME/rustup}"
+
+  # ==================================================================
+  # RUBY / BUNDLER
+  # ==================================================================
+
+  export BUNDLE_USER_HOME="${BUNDLE_USER_HOME:-$XDG_CONFIG_HOME/bundle}"
+  export BUNDLE_USER_CACHE="${BUNDLE_USER_CACHE:-$XDG_CACHE_HOME/bundle}"
+  export GEM_SPEC_CACHE="${GEM_SPEC_CACHE:-$XDG_CACHE_HOME/gem}"
+
+  # Do not override GEM_HOME globally.
+  # Ruby installations may use different gem directories.
+
+  # ==================================================================
+  # GNUPG
+  # ==================================================================
+
+  export GNUPGHOME="${GNUPGHOME:-$XDG_DATA_HOME/gnupg}"
+
+  # ==================================================================
+  # AI TOOLS
+  # ==================================================================
+
+  # Codex remains in its default location.
+  # Do not override CODEX_HOME.
+
+  # ==================================================================
+  # CROSS-PLATFORM PATH
+  # ==================================================================
 
   typeset -U path PATH
+
   # Preserve runtime precedence inherited by non-interactive children.
   typeset -a _dotsh_inherited_path
-  _dotsh_inherited_path=($path)
+  _dotsh_inherited_path=("${path[@]}")
+
+  typeset _dotsh_brew_prefix=""
+
+  # ------------------------------------------------------------------
+  # macOS
+  # ------------------------------------------------------------------
 
   if [[ $OSTYPE == darwin* ]]; then
+
     if [[ $CPUTYPE == x86_64 ]]; then
+
+      # Intel Mac: Homebrew primary.
       if [[ $DOTSH_INTEL_PACKAGE_MANAGER == homebrew ]]; then
+
+        _dotsh_brew_prefix="${HOMEBREW_PREFIX:-/usr/local}"
+
         path=(
-          /usr/local/bin /usr/local/sbin
+          /usr/local/bin
+          /usr/local/sbin
           ${path:#/opt/local/bin}
           ${path:#/opt/local/sbin}
         )
+
+      # Intel Mac: MacPorts primary.
       else
+
         path=(
-          /opt/local/bin /opt/local/sbin
+          /opt/local/bin
+          /opt/local/sbin
           ${path:#/usr/local/bin}
           ${path:#/usr/local/sbin}
         )
+
       fi
+
+    # Apple Silicon.
     else
-      path=(/opt/homebrew/bin /opt/homebrew/sbin /usr/local/bin /usr/local/sbin $path)
-    fi
-  elif [[ $OSTYPE == linux* ]]; then
-    [[ -d /home/linuxbrew/.linuxbrew/bin ]] && path=(/home/linuxbrew/.linuxbrew/bin $path)
-    [[ -d $HOME/.linuxbrew/bin ]] && path=($HOME/.linuxbrew/bin $path)
-  fi
 
+      _dotsh_brew_prefix="${HOMEBREW_PREFIX:-/opt/homebrew}"
 
-  # User-installed tools and Homebrew's keg-only Ruby. Do not select a
-  # versioned runtime here: Mise and the package manager own that choice.
-  typeset -a _dotsh_runtime_paths
-  typeset _dotsh_runtime_dir _dotsh_brew_prefix _dotsh_go_bin
-  if [[ $OSTYPE == darwin* ]]; then
-    if [[ $CPUTYPE != x86_64 ]]; then
-      _dotsh_brew_prefix=${HOMEBREW_PREFIX:-/opt/homebrew}
-    elif [[ $DOTSH_INTEL_PACKAGE_MANAGER == homebrew ]]; then
-      _dotsh_brew_prefix=${HOMEBREW_PREFIX:-/usr/local}
+      path=(
+        /opt/homebrew/bin
+        /opt/homebrew/sbin
+        /usr/local/bin
+        /usr/local/sbin
+        "${path[@]}"
+      )
+
     fi
+
+  # ------------------------------------------------------------------
+  # Linux
+  # ------------------------------------------------------------------
+
   elif [[ $OSTYPE == linux* ]]; then
+
     if [[ -n ${HOMEBREW_PREFIX:-} ]]; then
-      _dotsh_brew_prefix=$HOMEBREW_PREFIX
-    elif [[ -d /home/linuxbrew/.linuxbrew ]]; then
-      _dotsh_brew_prefix=/home/linuxbrew/.linuxbrew
-    elif [[ -d $HOME/.linuxbrew ]]; then
-      _dotsh_brew_prefix=$HOME/.linuxbrew
-    fi
-  fi
-  _dotsh_go_bin=${GOBIN:-${GOPATH%%:*}/bin}
-  [[ $_dotsh_go_bin == /bin ]] && _dotsh_go_bin=$HOME/go/bin
-  if [[ -n ${UV_TOOL_BIN_DIR:-} ]]; then
-    _dotsh_uv_bin=$UV_TOOL_BIN_DIR
-  elif [[ -n ${XDG_BIN_HOME:-} ]]; then
-    _dotsh_uv_bin=$XDG_BIN_HOME
-  elif [[ -n ${XDG_DATA_HOME:-} ]]; then
-    _dotsh_uv_bin=${XDG_DATA_HOME%/}/../bin
-  else
-    _dotsh_uv_bin=$HOME/.local/bin
-  fi
-  [[ -n $_dotsh_uv_bin ]] && _dotsh_uv_bin=${_dotsh_uv_bin:a}
-  for _dotsh_runtime_dir in \
-    "$_dotsh_go_bin" \
-    "${CARGO_HOME:-$HOME/.cargo}/bin" \
-    "${BUN_INSTALL:-$HOME/.bun}/bin" \
-    "${GEM_HOME:+$GEM_HOME/bin}" \
-    "${NPM_CONFIG_PREFIX:-${npm_config_prefix:-}}/bin" \
-    "${_dotsh_brew_prefix:+$_dotsh_brew_prefix/opt/ruby/bin}" \
-    /usr/local/go/bin; do
-    [[ -n $_dotsh_runtime_dir && $_dotsh_runtime_dir != /bin && -d $_dotsh_runtime_dir ]] &&
-      _dotsh_runtime_paths+=("$_dotsh_runtime_dir")
-  done
-  [[ -n $_dotsh_uv_bin && $_dotsh_uv_bin != /bin ]] &&
-    _dotsh_runtime_paths+=("$_dotsh_uv_bin")
 
+      _dotsh_brew_prefix="$HOMEBREW_PREFIX"
+
+    elif [[ -d /home/linuxbrew/.linuxbrew ]]; then
+
+      _dotsh_brew_prefix=/home/linuxbrew/.linuxbrew
+
+    elif [[ -d "$HOME/.linuxbrew" ]]; then
+
+      _dotsh_brew_prefix="$HOME/.linuxbrew"
+
+    fi
+
+    if [[ -n $_dotsh_brew_prefix ]]; then
+
+      path=(
+        "$_dotsh_brew_prefix/bin"
+        "$_dotsh_brew_prefix/sbin"
+        "${path[@]}"
+      )
+
+    fi
+
+  fi
+
+  # ==================================================================
+  # ADDITIONAL RUNTIME PATHS
+  # ==================================================================
+
+  typeset -a _dotsh_runtime_paths
+  typeset _dotsh_runtime_dir
+
+  # User-installed executables are centralized in XDG_BIN_HOME.
+  # Keep separate paths only where required by runtime managers.
+
+  for _dotsh_runtime_dir in \
+    "$CARGO_HOME/bin" \
+    "${GEM_HOME:+$GEM_HOME/bin}" \
+    "${_dotsh_brew_prefix:+$_dotsh_brew_prefix/opt/ruby/bin}" \
+    /usr/local/go/bin
+  do
+
+    [[ -n $_dotsh_runtime_dir &&
+       $_dotsh_runtime_dir != /bin &&
+       -d $_dotsh_runtime_dir ]] &&
+      _dotsh_runtime_paths+=("$_dotsh_runtime_dir")
+
+  done
+
+  # ==================================================================
+  # FINAL PATH
+  # ==================================================================
 
   path=(
-    "./local/bin"
-    "$HOME/.local/bin"
+    "$XDG_BIN_HOME"
     "${_dotsh_runtime_paths[@]}"
-    $path
-    "/usr/local/bin"
-    "/usr/bin"
-    "/bin"
-    "/usr/sbin"
-    "/sbin"
-    "$XDG_CACHE_HOME/.bun/bin"
+    "${path[@]}"
+    /usr/bin
+    /bin
+    /usr/sbin
+    /sbin
   )
+
+  # Preserve the active runtime selected by the parent process.
   if [[ ! -o interactive ]]; then
-    path=(${_dotsh_inherited_path[@]} ${path:|_dotsh_inherited_path})
+
+    path=(
+      "${_dotsh_inherited_path[@]}"
+      ${path:|_dotsh_inherited_path}
+    )
+
   fi
-  unset _dotsh_runtime_paths _dotsh_runtime_dir _dotsh_brew_prefix _dotsh_go_bin _dotsh_uv_bin _dotsh_inherited_path
-  _dotsh_mise_shims_dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims"
-  if [[ -o interactive ]]; then
-    path=(${path:#"$_dotsh_mise_shims_dir"})
-  elif [[ ${DOTSH_MISE_SHIMS:-0} == 1 ]]; then
-    path=("$_dotsh_mise_shims_dir" ${path:#"$_dotsh_mise_shims_dir"})
+
+  unset \
+    _dotsh_runtime_paths \
+    _dotsh_runtime_dir \
+    _dotsh_brew_prefix \
+    _dotsh_inherited_path
+
+  # ==================================================================
+  # MISE SHIMS
+  # ==================================================================
+
+  typeset _dotsh_mise_shims_dir
+
+  _dotsh_mise_shims_dir="${MISE_DATA_DIR:-$XDG_DATA_HOME/mise}/shims"
+
+  # Remove inherited Mise shims by default.
+  path=(${path:#"$_dotsh_mise_shims_dir"})
+
+  # Opt-in only for non-interactive shells.
+  if [[ ! -o interactive && $DOTSH_MISE_SHIMS == 1 ]]; then
+
+    path=(
+      "$_dotsh_mise_shims_dir"
+      "${path[@]}"
+    )
+
   fi
+
   unset _dotsh_mise_shims_dir
-  
+
   export PATH
 
-
-
+  # ==================================================================
+  # EDITORS
+  # ==================================================================
 
   case ${EDITOR:-} in
     vim|nano|fresh|micro) ;;
     *) EDITOR=micro ;;
   esac
-  export EDITOR=${EDITOR:="micro"}
+
+  export EDITOR
   export VISUAL="$EDITOR"
 
   export VIMINIT='source $XDG_CONFIG_HOME/vim/vimrc'
 
-  ## JAVA setup
-  if [ -d /Library/Java/Home ];then
+  # ==================================================================
+  # JAVA
+  # ==================================================================
+
+  if [[ -z ${JAVA_HOME:-} && -d /Library/Java/Home ]]; then
     export JAVA_HOME=/Library/Java/Home
   fi
 
-  (( $+commands[python3] )) && alias python='command python3'
-  
+  # ==================================================================
+  # PYTHON ALIAS
+  # ==================================================================
+
+  if [[ -o interactive ]] && (( $+commands[python3] )); then
+    alias python='command python3'
+  fi
+
+  # ==================================================================
+  # CERTIFICATE AUTHORITIES
+  # ==================================================================
+
+  typeset _ca_cert
+
   for _ca_cert in \
     /opt/homebrew/etc/ca-certificates/cert.pem \
     /usr/local/etc/ca-certificates/cert.pem \
+    /opt/local/share/curl/curl-ca-bundle.crt \
     /etc/ssl/certs/ca-certificates.crt
   do
-    if [ -r "$_ca_cert" ]; then
-        export NODE_EXTRA_CA_CERTS="$_ca_cert"
-        break
+
+    if [[ -r "$_ca_cert" ]]; then
+      export NODE_EXTRA_CA_CERTS="$_ca_cert"
+      break
     fi
+
   done
 
   unset _ca_cert
 
-  export RIPGREP_CONFIG_PATH="${XDG_CONFIG_HOME}/ripgrep/ripgreprc"
+  # ==================================================================
+  # CLI TOOLS
+  # ==================================================================
+
+  export RIPGREP_CONFIG_PATH="$XDG_CONFIG_HOME/ripgrep/ripgreprc"
   export BAT_THEME="Solarized (dark)"
 
+  # ==================================================================
+  # CODEX
+  # ==================================================================
+
   codex() {
-	DOTSH_AGENT=1 command codex "$@"
-}
+    DOTSH_AGENT=1 command codex "$@"
+  }
 
   alias codex-max='codex -c model_reasoning_effort=xhigh'
   alias codex-offsec='codex -c mcp_servers.kali.enabled=true'
 
-  builtin source "$XDG_CONFIG_HOME/opencode/launcher.zsh" || return
-  
-  : ${ZDOTDIR:=~}
+  # ==================================================================
+  # OPENCODE
+  # ==================================================================
+
+  if [[ -r "$XDG_CONFIG_HOME/opencode/launcher.zsh" ]]; then
+    builtin source "$XDG_CONFIG_HOME/opencode/launcher.zsh"
+  fi
 fi
