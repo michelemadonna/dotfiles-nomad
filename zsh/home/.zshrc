@@ -10,7 +10,7 @@ builtin source "$DOTFILES_DIR/zsh/helpers/utils.zsh" || return
 # Mise: native activation, shared by interactive and AI-agent shells.
 if [[ ${DOTSH_USE_MISE:-true} == true ]] && (( $+commands[mise] )); then
 	export MISE_ACTIVATE_SHIMS=false
-	_zsh_cached_eval mise "mise activate zsh"
+	_zsh_cached_eval mise "mise activate zsh" mise environment
 fi
 
 if [[ ${DOTSH_AGENT:-0} == 1 ]]; then

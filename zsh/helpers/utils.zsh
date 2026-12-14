@@ -187,7 +187,7 @@ _dotsh_show_fastfetch() {
 # 3. ANTIDOTE (Static Bundle Loading and Automatic Bootstrap)
 # ==============================================================================
 _antidote_load() {
-	export ANTIDOTE_HOME=${ANTIDOTE_HOME:-$HOME/.cache}/antidote
+	export ANTIDOTE_HOME=${ANTIDOTE_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/antidote}
 	zsh_plugins="${ZDOTDIR:-$HOME}/.zsh_plugins"
 	if [[ ! -f "${zsh_plugins}.zsh" || "${zsh_plugins}.txt" -nt "${zsh_plugins}.zsh" ]]; then
 		if [[ -n "$HOMEBREW_PREFIX" && -f "$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh" ]]; then

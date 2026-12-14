@@ -24,7 +24,7 @@ if [ -n "${ZSH_VERSION-}" ]; then
   export DOTSH_SSH_LOAD_KEY=${DOTSH_SSH_LOAD_KEY:=false} #true/false
   export DOTSH_SSH_SHOW_KEY=${DOTSH_SSH_SHOW_KEY:=true} #true/false
   export DOTSH_SSH_ASKPASS_REQUIRE=${DOTSH_SSH_ASKPASS_REQUIRE:=false} #true/false
-  export ANTIDOTE_HOME=${XDG_CACHE_HOME:-$HOME/.cache}/antidote
+  export ANTIDOTE_HOME=${XDG_CACHE_HOME}/antidote
   #export LIG_DISABLE=1
 
   # macOS may start Zsh without loading the user's login profile.
@@ -113,12 +113,12 @@ if [ -n "${ZSH_VERSION-}" ]; then
     "$HOME/.local/bin"
     "${_dotsh_runtime_paths[@]}"
     $path
-    "$XDG_CACHE_HOME/.bun/bin"
     "/usr/local/bin"
     "/usr/bin"
     "/bin"
     "/usr/sbin"
     "/sbin"
+    "$XDG_CACHE_HOME/.bun/bin"
   )
   if [[ ! -o interactive ]]; then
     path=(${_dotsh_inherited_path[@]} ${path:|_dotsh_inherited_path})
@@ -133,6 +133,9 @@ if [ -n "${ZSH_VERSION-}" ]; then
   unset _dotsh_mise_shims_dir
   
   export PATH
+
+
+
 
   case ${EDITOR:-} in
     vim|nano|fresh|micro) ;;
@@ -166,7 +169,14 @@ if [ -n "${ZSH_VERSION-}" ]; then
   export RIPGREP_CONFIG_PATH="${XDG_CONFIG_HOME}/ripgrep/ripgreprc"
   export BAT_THEME="Solarized (dark)"
 
+  codex() {
+	DOTSH_AGENT=1 command codex "$@"
+}
 
+  alias codex-max='codex -c model_reasoning_effort=xhigh'
+  alias codex-offsec='codex -c mcp_servers.kali.enabled=true'
+
+  builtin source "$XDG_CONFIG_HOME/opencode/launcher.zsh" || return
   
   : ${ZDOTDIR:=~}
 fi
