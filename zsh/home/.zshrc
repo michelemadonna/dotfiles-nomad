@@ -118,7 +118,7 @@ _dotsh_use_ssh_agent() { [[ ${DOTSH_SSH_DISABLE:-0} != 1 ]]; }
 _antidote_load
 
 # Restore priority paths after loading the Zephyr modules.
-path=("./local/bin" "$HOME/.local/bin" $path)
+path=("$HOME/.local/bin" $path)
 [[ "$OSTYPE" == "darwin"* && -d "/opt/local/bin" ]] && path=($path "/opt/local/bin" "/opt/local/sbin")
 export PATH
 fpath=("$ZSH_CUSTOM_COMP_DIR" $fpath)
