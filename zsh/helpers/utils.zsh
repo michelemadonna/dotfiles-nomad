@@ -25,7 +25,7 @@ _zsh_cached_eval() {
 	local bin_path="${commands[$name]}"
 	local cmd="$2"
 	local cache_key="${3:-$name}"
-	local cache_file="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/eval-${cache_key}.zsh"
+	local cache_file="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/cached-eval/${cache_key}.zsh"
 
 	[[ -z "$bin_path" ]] && return
 
@@ -48,7 +48,13 @@ _zsh_auto_compile() {
 	local zdot="${ZDOTDIR:-$HOME}"
 	local f
 
-	for f in "$HOME/.zshenv"(.N) "$zdot"/.{zshrc,zprofile,zlogin,agents_profile}(.N) "$zdot/.zsh_plugins.zsh"(.N)  "$zdot/../helpers"/*.zsh(.N)  "$zdot/../dotsh.custom.plugins"/*.zsh(.N)  "$cache_dir"/zsh/*(^*.zwc)(.N)  "$cache_dir"/zephyr/*(^*.zwc)(.N); do
+	for f in \
+		"$HOME/.zshenv"(.N) \
+		"$zdot"/.{zshrc,zprofile,zlogin,agents_profile}(.N) \
+		"$zdot"/../**/*.zsh(.DN) \
+		"$cache_dir"/zsh/**/*.zsh(.DN) \
+		"$ANTIDOTE_HOME"/**/*.zsh(.DN)
+	do
 		if [[ ! -f "${f}.zwc" || "$f" -nt "${f}.zwc" ]]; then
 			zcompile -U "$f" 2>/dev/null
 		fi
