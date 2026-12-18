@@ -168,11 +168,7 @@ if [ -n "${ZSH_VERSION-}" ]; then
   # AI tools
   # ============================================================
   
-  # Basic Memory
-  export BASIC_MEMORY_CONFIG_DIR="${BASIC_MEMORY_CONFIG_DIR:-$XDG_DATA_HOME/ai-memory/.state}"
   
-  # CodeGraph
-  export CODEGRAPH_INSTALL_DIR="${CODEGRAPH_INSTALL_DIR:-$XDG_DATA_HOME/codegraph}"
   
   # Context Mode
   export CONTEXT_MODE_DATA_DIR="${CONTEXT_MODE_DATA_DIR:-$XDG_DATA_HOME/context-mode}"
@@ -182,6 +178,12 @@ if [ -n "${ZSH_VERSION-}" ]; then
 
   # Semble
   export SEMBLE_CACHE_LOCATION="${SEMBLE_CACHE_LOCATION:-$XDG_CACHE_HOME/semble}"
+
+  #code-review-graph
+  export CRG_HOME="${CRG_HOME:-$XDG_DATA_HOME/code-review-graph}"
+
+  #Agent OS
+  export AGENT_OS_HOME="${AGENT_OS_HOME:-$XDG_DATA_HOME/agent-os}"
 
   # ==================================================================
   # CROSS-PLATFORM PATH
