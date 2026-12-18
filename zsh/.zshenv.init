@@ -66,8 +66,7 @@ if [ -n "${ZSH_VERSION-}" ]; then
   # ==================================================================
   # BUN
   # ==================================================================
-
-  export BUN_INSTALL="${BUN_INSTALL:-$XDG_DATA_HOME/bun}"
+  export BUN_INSTALL="${BUN_INSTALL:-$XDG_DATA_HOME/../}"
   export BUN_INSTALL_BIN="${BUN_INSTALL_BIN:-$XDG_BIN_HOME}"
   export BUN_INSTALL_CACHE_DIR="${BUN_INSTALL_CACHE_DIR:-$XDG_CACHE_HOME/bun}"
 
