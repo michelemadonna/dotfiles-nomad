@@ -23,7 +23,7 @@ fi
 
 # >>> lig pre >>>
 if [[ -z ${LIG_DISABLE-} ]]; then
-	eval "$("/Users/michele/.local/bin/lig" init zsh pre)"
+	eval "$(command lig init zsh pre)"
 fi
 # <<< lig pre <<<
 
@@ -358,7 +358,27 @@ TIMEFMT="%U user %S system %P cpu %*Es total"
 
 # >>> lig post >>>
 if [[ -z ${LIG_DISABLE-} ]]; then
-	eval "$("/Users/michele/.local/bin/lig" init zsh post)"
+	eval "$(command lig init zsh post)"
+	#Workaround: Lig 1.4.10 autosuggestion highlighting
+	if (( ${+functions[_lig_insert]} &&
+			${+functions[_zsh_autosuggest_highlight_reset]} &&
+			${+functions[_zsh_autosuggest_highlight_apply]} &&
+			! ${+functions[_lig_insert_original]} )); then
+
+		functions[_lig_insert_original]=${functions[_lig_insert]}
+
+		_lig_insert() {
+			_zsh_autosuggest_highlight_reset
+
+			_lig_insert_original "$@"
+			local result=$?
+
+			_zsh_autosuggest_highlight_apply
+			zle -R
+
+			return $result
+		}
+	fi
 fi
 # <<< lig post <<<
 
