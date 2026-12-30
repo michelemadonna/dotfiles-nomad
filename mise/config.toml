@@ -1,2 +1,6 @@
+[settings.self_update]
+auto = true
+minimum_release_age = "7d"
+
 [tools]
 

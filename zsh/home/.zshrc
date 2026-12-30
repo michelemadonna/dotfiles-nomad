@@ -22,8 +22,8 @@ fi
 
 
 # >>> lig pre >>>
-if [[ -z ${LIG_DISABLE-} ]]; then
-	eval "$(command lig init zsh pre)"
+if [[ -z ${LIG_DISABLE-} ]] && (( $+commands[lig] )); then
+	_zsh_cached_eval lig "command lig init zsh pre" lig-pre
 fi
 # <<< lig pre <<<
 
@@ -357,8 +357,8 @@ REPORTTIME=${REPORTTIME:-2}
 TIMEFMT="%U user %S system %P cpu %*Es total"
 
 # >>> lig post >>>
-if [[ -z ${LIG_DISABLE-} ]]; then
-	eval "$(command lig init zsh post)"
+if [[ -z ${LIG_DISABLE-} ]] && (( $+commands[lig] )); then
+	_zsh_cached_eval lig "command lig init zsh post" lig-post
 	#Workaround: Lig 1.4.10 autosuggestion highlighting
 	if (( ${+functions[_lig_insert]} &&
 			${+functions[_zsh_autosuggest_highlight_reset]} &&

@@ -66,7 +66,8 @@ if [ -n "${ZSH_VERSION-}" ]; then
   # ==================================================================
   # BUN
   # ==================================================================
-  export BUN_INSTALL="${BUN_INSTALL:-$XDG_DATA_HOME/../}"
+
+  export BUN_INSTALL="${BUN_INSTALL:-$XDG_DATA_HOME/bun}"
   export BUN_INSTALL_BIN="${BUN_INSTALL_BIN:-$XDG_BIN_HOME}"
   export BUN_INSTALL_CACHE_DIR="${BUN_INSTALL_CACHE_DIR:-$XDG_CACHE_HOME/bun}"
 
@@ -323,38 +324,27 @@ if [ -n "${ZSH_VERSION-}" ]; then
   # MISE SHIMS
   # ==================================================================
 
-  typeset _dotsh_mise_shims_dir
-
-  _dotsh_mise_shims_dir="${MISE_DATA_DIR:-$XDG_DATA_HOME/mise}/shims"
-
-  # Remove inherited Mise shims by default.
-  path=(${path:#"$_dotsh_mise_shims_dir"})
-
-  # Opt-in only for non-interactive shells.
-  if [[ ! -o interactive && $DOTSH_MISE_SHIMS == 1 ]]; then
-
-    path=(
-      "$_dotsh_mise_shims_dir"
-      "${path[@]}"
-    )
-
-  fi
-
-  unset _dotsh_mise_shims_dir
-
-  # Expose mise-managed Python runtimes to uv without modifying PATH.
   if [[ "${DOTSH_USE_MISE:-true}" == true ]]; then
-    typeset -aU _dotsh_uv_python_paths
+    typeset _dotsh_mise_shims_dir
 
-    _dotsh_uv_python_paths=(
-        "${MISE_DATA_DIR:-$XDG_DATA_HOME/mise}"/installs/python/*/bin(N/)
-    )
+    _dotsh_mise_shims_dir="${MISE_DATA_DIR:-$XDG_DATA_HOME/mise}/shims"
 
-    _dotsh_uv_python_paths=("${(@)_dotsh_uv_python_paths:A}")
+    # Remove inherited mise shims.
+    path=("${(@)path:#$_dotsh_mise_shims_dir}")
 
-    export UV_PYTHON_SEARCH_PATH="${(j.:.)_dotsh_uv_python_paths}"
-
-    unset _dotsh_uv_python_paths
+    # Enable shims for non-interactive shells.
+    if [[ ! -o interactive && ${DOTSH_MISE_SHIMS:-1} == 1 ]]; then
+      path=(
+        "$_dotsh_mise_shims_dir"
+        "${path[@]}"
+      )
+    fi
+    
+    # Prevent uv from managing Python runtimes.
+    export UV_PYTHON_PREFERENCE=only-system
+    export UV_PYTHON_DOWNLOADS=never
+    
+    unset _dotsh_mise_shims_dir
   fi
 
   export PATH
