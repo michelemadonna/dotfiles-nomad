@@ -156,16 +156,13 @@ if [ -n "${ZSH_VERSION-}" ]; then
 
   # ==================================================================
   # AI TOOLS
-
   # ==================================================================
-
   export CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
   export SEMBLE_CACHE_LOCATION="${SEMBLE_CACHE_LOCATION:-$XDG_CACHE_HOME/semble}"
   export AGENT_OS_HOME="${AGENT_OS_HOME:-$XDG_DATA_HOME/agent-os}"
 
   # ==================================================================
   # CROSS-PLATFORM PATH
-
   # ==================================================================
   typeset -U path PATH
   # Preserve runtime precedence inherited by non-interactive children.
@@ -226,7 +223,6 @@ if [ -n "${ZSH_VERSION-}" ]; then
 
   # ==================================================================
   # ADDITIONAL RUNTIME PATHS
-
   # ==================================================================
   typeset -a _dotsh_runtime_paths=()
   typeset _dotsh_runtime_dir
@@ -248,7 +244,6 @@ if [ -n "${ZSH_VERSION-}" ]; then
 
   # ==================================================================
   # FINAL PATH
-
   # ==================================================================
   path=(
     "$XDG_BIN_HOME"
@@ -274,7 +269,6 @@ if [ -n "${ZSH_VERSION-}" ]; then
 
   # ==================================================================
   # MISE SHIMS
-
   # ==================================================================
   if [[ "${DOTSH_USE_MISE:-true}" == true ]]; then
     typeset _dotsh_mise_shims_dir
