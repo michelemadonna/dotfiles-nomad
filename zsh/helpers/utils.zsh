@@ -104,8 +104,8 @@ _zsh_auto_compile() {
 	local f
 
 	for f in \
-		"$HOME/.zshenv"(-.N) \
-		"$zdot"/.{zshrc,zprofile,zlogin,agents_profile}(.N) \
+		"$HOME/.zshenv"(.N) \
+		"$zdot"/.{zshrc,zprofile,zlogin,agents_profile,dev_env}(.N) \
 		"$zdot"/../**/*.zsh(.DN) \
 		"$cache_dir"/zsh/**/*.zsh(.DN) \
 		"$ANTIDOTE_HOME"/**/*.zsh(.DN)
@@ -188,8 +188,9 @@ _dotsh_show_fastfetch() {
 # ==============================================================================
 _antidote_load() {
 	export ANTIDOTE_HOME=${ANTIDOTE_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/antidote}
-	zsh_plugins="${ZDOTDIR:-$HOME}/.zsh_plugins"
-	if [[ ! -f "${zsh_plugins}.zsh" || "${zsh_plugins}.txt" -nt "${zsh_plugins}.zsh" ]]; then
+	zsh_plugins_txt="${ZDOTDIR:-$HOME}/.zsh_plugins.txt"
+	zsh_plugins_zsh="${ANTIDOTE_HOME:-$HOME}/.zsh_plugins.zsh"
+	if [[ ! -f "$zsh_plugins_zsh" || "$zsh_plugins_txt" -nt "$zsh_plugins_zsh" ]]; then
 		if [[ -n "$HOMEBREW_PREFIX" && -f "$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh" ]]; then
 			ANTIDOTE_BIN="$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh"
 		else
@@ -201,11 +202,11 @@ _antidote_load() {
 		fi
 		if [[ -f "$ANTIDOTE_BIN" ]]; then
 			source "$ANTIDOTE_BIN"
-			antidote bundle <"${zsh_plugins}.txt" >|"${zsh_plugins}.zsh"
-			zcompile -U "${zsh_plugins}.zsh" 2>/dev/null
+			antidote bundle <"$zsh_plugins_txt" >|"${zsh_plugins_zsh}"
+			zcompile -U "${zsh_plugins_zsh}" 2>/dev/null
 		fi
 	fi
-	[[ -f "${zsh_plugins}.zsh" ]] && source "${zsh_plugins}.zsh"
+	[[ -f "$zsh_plugins_zsh" ]] && source "$zsh_plugins_zsh"
 }
 
 #_antidote_load() {

@@ -16,7 +16,7 @@ rm -f "$zdot/../dotsh.custom.plugins"/*.zwc
 echo "🧹 2. Removing old compiled files (.zwc)..."
 for f in \
 		"$HOME/.zshenv"(.N) \
-		"$zdot"/.{zshrc,zprofile,zlogin,agents_profile,zshenv}(.N) \
+		"$zdot"/.{zshrc,zprofile,zlogin,agents_profile,zshenv,dev_env}(.N) \
 		"$zdot"/../**/*.zsh(.DN) \
 		"$cache_dir"/zsh/**/*.zsh(.DN) \
 		"$ANTIDOTE_HOME"/**/*.zsh(.DN)
@@ -27,7 +27,7 @@ done
 echo "⚡ 3. Compiling Zsh bytecode (.zwc)..."
 for f in \
 		"$HOME/.zshenv"(.N) \
-		"$zdot"/.{zshrc,zprofile,zlogin,agents_profile,zshenv}(.N) \
+		"$zdot"/.{zshrc,zprofile,zlogin,agents_profile,zshenv,dev_env}(.N) \
 		"$zdot"/../**/*.zsh(.DN) \
 		"$cache_dir"/zsh/**/*.zsh(.DN) \
 		"$ANTIDOTE_HOME"/**/*.zsh(.DN)
