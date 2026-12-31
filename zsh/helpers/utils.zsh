@@ -104,7 +104,7 @@ _zsh_auto_compile() {
 	local f
 
 	for f in \
-		"$HOME/.zshenv"(.N) \
+		"$HOME/.zshenv"(-.N) \
 		"$zdot"/.{zshrc,zprofile,zlogin,agents_profile}(.N) \
 		"$zdot"/../**/*.zsh(.DN) \
 		"$cache_dir"/zsh/**/*.zsh(.DN) \
