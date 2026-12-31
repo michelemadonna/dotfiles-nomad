@@ -359,25 +359,12 @@ TIMEFMT="%U user %S system %P cpu %*Es total"
 # >>> lig post >>>
 if [[ -z ${LIG_DISABLE-} ]] && (( $+commands[lig] )); then
 	_zsh_cached_eval lig "command lig init zsh post" lig-post
-	#Workaround: Lig 1.4.10 autosuggestion highlighting
-	if (( ${+functions[_lig_insert]} &&
-			${+functions[_zsh_autosuggest_highlight_reset]} &&
-			${+functions[_zsh_autosuggest_highlight_apply]} &&
-			! ${+functions[_lig_insert_original]} )); then
-
-		functions[_lig_insert_original]=${functions[_lig_insert]}
-
-		_lig_insert() {
-			_zsh_autosuggest_highlight_reset
-
-			_lig_insert_original "$@"
-			local result=$?
-
-			_zsh_autosuggest_highlight_apply
-			zle -R
-
-			return $result
-		}
+	# Autosuggestions is deferred in the Antidote bundle, so install this
+	# workaround after the plugin has defined its highlighting functions.
+	if (( $+functions[zsh-defer] )); then
+		zsh-defer builtin source "$DOTFILES_DIR/zsh/helpers/lig-autosuggest.zsh"
+	else
+		builtin source "$DOTFILES_DIR/zsh/helpers/lig-autosuggest.zsh"
 	fi
 fi
 # <<< lig post <<<
